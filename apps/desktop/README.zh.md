@@ -79,6 +79,8 @@ Linux 使用锁定的标准 Node.js 可执行文件 `resources/runtime/primary-r
 
 [Linux 桌面工作流](../../.github/workflows/linux-desktop.yml)在拉取请求和推送至 `main` 时运行专项检查与构建。推送与桌面版本一致的 `linux-v<version>` 标签后，GitHub 托管的 Ubuntu runner 分别在 amd64 和 arm64 上执行原生构建。每台 runner 都安装对应的 Debian 包并检查内置的 `dsh --version` 和 `dsh --help`。工作流核验发布文件后，将两种架构的 Debian 包与 `SHA256SUMS` 一同发布。arm64 图形界面仍需在对应硬件上进行交互测试。
 
+桌面端与命令行版本必须一致。GitHub 将 alpha、beta 和候选版标记为预发布。dsh 正式版及其后续 Debian 打包修订均按正式版发布。每个发布页都会链接到对应的上游 dsh 版本。
+
 修复打包问题时，在标签末尾追加正整数作为 Debian 修订号。例如，标签 `linux-v0.3.0-rc.4-1` 对应软件包版本 `0.3.0~rc.4-1`，内置命令仍为 `dsh 0.3.0-rc.4`。发布文件名包含修订号。本地构建时，设置 `DSH_DESKTOP_LINUX_FORMAT=deb` 和 `DSH_DESKTOP_DEB_REVISION=1`。
 
 手动运行时，可为选定的架构构建 AppImage、Debian 和 RPM 包，结果保留为工作流产物。手动构建不会对外发布，也无需上游部署凭据。

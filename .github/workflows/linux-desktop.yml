@@ -55,6 +55,11 @@ jobs:
         run: |
           set -euo pipefail
           version=$(node -p "require('./apps/desktop/package.json').version")
+          cli_version=$(node -p "require('./apps/cli/package.json').version")
+          if [[ "$version" != "$cli_version" ]]; then
+            echo "Desktop $version and dsh $cli_version must have the same version" >&2
+            exit 1
+          fi
           tag="linux-v$version"
           revision=
           if [[ "$GITHUB_EVENT_NAME" == push && "$GITHUB_REF" == refs/tags/linux-v* && "$GITHUB_REF_NAME" != "$tag" ]]; then
@@ -246,12 +251,17 @@ jobs:
             exit 1
           fi
 
+          # Only the dsh version determines release status. A Debian revision also uses a hyphen.
+          prerelease=false
+          if [[ "${DSH_VERSION%%+*}" == *-* ]]; then
+            prerelease=true
+          fi
           revision_note=
           if [[ "$GITHUB_REF_NAME" == linux-v0.3.0-rc.4-1 ]]; then
             revision_note="This revision upgrades the bundled pnpm to 11.29.1 to replace outdated copies of semver, tar and undici. Users of the original 0.3.0-rc.4 Debian packages should update. The npm workspace audit and the inspection of dependencies in the unpacked Debian packages are separate checks."
           fi
           cat > "$RUNNER_TEMP/release-notes.md" <<NOTES
-          [DeepSeek Harness Linux ${GITHUB_REF_NAME#linux-v}]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/tag/$GITHUB_REF_NAME) bundles dsh $DSH_VERSION. The Debian package version is $DEB_VERSION.
+          [DeepSeek Harness Linux ${GITHUB_REF_NAME#linux-v}]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/tag/$GITHUB_REF_NAME) bundles [dsh $DSH_VERSION](https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v$DSH_VERSION). The Debian package version is $DEB_VERSION.
 
           $revision_note
 
@@ -273,7 +283,7 @@ jobs:
           if [[ -z "$release_id" ]]; then
             gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
               --title "DeepSeek Harness Linux ${GITHUB_REF_NAME#linux-v}" \
-              --notes-file "$RUNNER_TEMP/release-notes.md" --prerelease --verify-tag --draft
+              --notes-file "$RUNNER_TEMP/release-notes.md" --prerelease="$prerelease" --verify-tag --draft
             for attempt in 1 2 3 4 5; do
               metadata=$(release_metadata)
               release_id=$(jq -r '.data.repository.release.databaseId // empty' <<< "$metadata")
@@ -324,5 +334,11 @@ jobs:
               echo "Release tag $GITHUB_REF_NAME moved during asset upload" >&2
               exit 1
             fi
-            gh release edit "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --draft=false
+            # A retry may reuse a draft created with a different release status.
+            gh release edit "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --draft=false --prerelease="$prerelease"
           fi
+          gh api "$release_endpoint" | jq -e --arg tag "$GITHUB_REF_NAME" --argjson pre "$prerelease" \
+            '.tag_name == $tag and .draft == false and .prerelease == $pre' > /dev/null || {
+              echo "Could not verify the published release status for $GITHUB_REF_NAME (prerelease=$prerelease)" >&2
+              exit 1
+            }

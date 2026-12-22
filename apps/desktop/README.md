@@ -79,6 +79,8 @@ For a manual update, quit the application and install the newer package using th
 
 The [Linux desktop workflow](../../.github/workflows/linux-desktop.yml) runs focused checks and builds on pull requests and pushes to `main`. A `linux-v<version>` tag matching the Desktop version triggers native amd64 and arm64 builds on GitHub-hosted Ubuntu runners. Each runner installs the Debian package and checks the bundled `dsh --version` and `dsh --help`. The workflow publishes both Debian packages and `SHA256SUMS` after verifying the release assets. The arm64 GUI still needs interactive testing on arm64 hardware.
 
+The Desktop and CLI versions must match. GitHub marks alpha, beta and release candidate builds as pre-releases. A stable dsh version produces a regular release, including when a packaging fix adds a Debian revision. Each release links to its upstream dsh version.
+
 For a packaging fix, append a positive Debian revision to the tag. For example, `linux-v0.3.0-rc.4-1` publishes package version `0.3.0~rc.4-1` with `dsh 0.3.0-rc.4`. The release filenames include the revision. For a local build, set `DSH_DESKTOP_DEB_REVISION=1` alongside `DSH_DESKTOP_LINUX_FORMAT=deb`.
 
 A manual run can build AppImage, Debian and RPM packages for one architecture as workflow artifacts. Manual runs do not publish a release or require upstream deployment credentials.
