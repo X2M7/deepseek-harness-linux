@@ -120,15 +120,19 @@ it.skipIf(process.platform === 'win32').each(['source', 'configuration', 'archit
 })
 
 it('keeps company signing outside pull-request release rehearsals', () => {
-  const workflow = readFileSync(resolve('.github/workflows/cua-helper-package-macos.yml'), 'utf8')
+  const workflow = readFileSync(resolve('.github/workflows/cua-helper-package.yml'), 'utf8')
   expect(workflow).toContain('workflow_dispatch:')
   expect(workflow).toContain('workflow_call:')
   expect(workflow).not.toContain('pull_request:')
   expect(workflow).toContain('dsh-mac-package-trial')
   const release = readFileSync(resolve('.github/workflows/release-publish.yml'), 'utf8')
-  expect(release).toContain('needs: [cua-helper-macos, cua-helper-windows]')
+  expect(release).toContain('uses: ./.github/workflows/cua-helper-package.yml')
+  expect(release).toContain('needs: cua-helper\n')
   expect(release).toContain('scripts/cua-helper/stage.ts --from dist/cua-helper/extracted')
-  expect(readFileSync(resolve('.github/workflows/release.yml'), 'utf8')).not.toContain('cua-helper-package-macos.yml')
+  for (const name of ['release', 'linux-desktop']) {
+    const rehearsal = readFileSync(resolve(`.github/workflows/${name}.yml`), 'utf8')
+    expect(rehearsal).not.toMatch(/cua-helper-package(?:-macos)?\.yml/u)
+  }
 })
 
 it.skipIf(process.platform === 'win32')('retains the original build commit and version when consuming identical helper sources', () => {

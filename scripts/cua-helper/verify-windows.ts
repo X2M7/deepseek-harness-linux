@@ -1,6 +1,6 @@
 /** Check the selected Windows npm tarball against the release commit and its file manifest. */
 import { createHash } from 'node:crypto'
-import { list } from 'tar'
+import { listSync } from 'tar'
 import { z } from 'zod'
 
 const prefix = 'package/native/bin/win-x64/'
@@ -21,8 +21,8 @@ const manifest = z.object({
  */
 export function verifyWindowsHelperTarball(tarball: string, expected: { commit: string }): void {
   const files = new Map<string, string>()
-  let contents: Buffer | undefined
-  list({ file: tarball, strict: true, sync: true, onReadEntry(entry) {
+  let contents: string | undefined
+  listSync({ file: tarball, strict: true, onEntry(entry) {
     if (!entry.path.startsWith('package/') || entry.path.includes('\\') || entry.path.includes('//') || entry.path.split('/').some(part => part === '.' || part === '..')
       || (entry.type !== 'File' && entry.type !== 'Directory')) throw new Error(`Invalid Windows CUA package entry: ${entry.path}`)
     if (!entry.path.startsWith('package/native/')) return
@@ -31,19 +31,17 @@ export function verifyWindowsHelperTarball(tarball: string, expected: { commit: 
     if (entry.type === 'Directory') return
     const name = entry.path.slice(prefix.length)
     if (name === manifestName) {
-      if (contents) throw new Error('Duplicate Windows CUA manifest')
-      const chunks: Buffer[] = []
-      entry.on('data', (chunk: Buffer) => { chunks.push(chunk) })
-      entry.on('end', () => { contents = Buffer.concat(chunks) })
+      if (contents !== undefined) throw new Error('Duplicate Windows CUA manifest')
+      contents = entry.text()
       return
     }
     if (files.has(name)) throw new Error(`Duplicate Windows CUA file: ${name}`)
     const hash = createHash('sha256')
-    entry.on('data', (chunk: Buffer) => { hash.update(chunk) })
-    entry.on('end', () => { files.set(name, hash.digest('hex')) })
+    for (const chunk of entry.body) hash.update(chunk)
+    files.set(name, hash.digest('hex'))
   } })
   if (!contents) throw new Error('Windows CUA manifest is missing')
-  const receipt = manifest.parse(JSON.parse(contents.toString('utf8')))
+  const receipt = manifest.parse(JSON.parse(contents))
   if (receipt.commit !== expected.commit) throw new Error('Windows CUA helper was built from a different commit')
   if (files.get(executable) !== receipt.sha256 || files.size !== Object.keys(receipt.files).length) {
     throw new Error('Windows CUA executable or file list differs from the manifest')

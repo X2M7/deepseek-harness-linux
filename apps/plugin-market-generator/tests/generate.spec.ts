@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { c as createTar } from 'tar'
 import { expect, it, vi } from 'vitest'
 import { main } from '../src/cli.ts'
+import { npmTarball } from '../src/fetchers.ts'
 import { generate, type GenerateOptions } from '../src/generate.ts'
 import { metricReader } from '../src/metrics.ts'
 import { onCleanup, scratch } from './support.ts'
@@ -92,6 +93,17 @@ function options(registryUrl: string, cacheDir: string, lines: string[], warning
     warn: (message) => { warnings.push(message) },
   }
 }
+
+it('counts skipped dependency files towards the cumulative unpacked size limit', async () => {
+  const tarball = await pack({
+    'package.json': bundleManifest('dsh-limit', '1.0.0'),
+    'node_modules/dep/data.bin': new Uint8Array(4096),
+  })
+  const server = await registry({ 'dsh-limit': { '1.0.0': { tarball } } })
+  const integrity = `sha512-${createHash('sha512').update(tarball).digest('base64')}`
+  await expect(npmTarball('dsh-limit', '1.0.0', { tarball: `${server.url}tarballs/dsh-limit/1.0.0.tgz`, integrity },
+    { maxTarballBytes: 4096, timeoutMs: 5000 })).rejects.toThrow('dsh-limit@1.0.0: unpacked tarball exceeds 4096 bytes')
+})
 
 it('lists every bundle version from the registry document that is neither deprecated nor private and reads display fields from the highest tarball', async () => {
   const packages: Packages = {

@@ -33,7 +33,7 @@ async function makeReadonly(directory: string, manifest: ArtifactManifest): Prom
  */
 export async function extractHelper(archive: string, directory: string): Promise<string> {
   const entries: { path: string; type: string }[] = []
-  await list({ file: archive, onReadEntry: (entry) => { entries.push({ path: entry.path, type: entry.type }) } })
+  await list({ file: archive, onEntry: (entry) => { entries.push({ path: entry.path, type: entry.type }) } })
   const seen = new Set<string>()
   for (const entry of entries) {
     const path = entry.path.replace(/\/$/, '')
