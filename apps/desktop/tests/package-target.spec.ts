@@ -9,18 +9,6 @@ import {
 } from '../scripts/package-target.ts'
 
 describe('desktop package target', () => {
-  it.each(['x64', 'arm64'] as const)('packages Linux %s only on a matching host', (arch) => {
-    const name = `linux-${arch}`
-    const target = resolveDesktopPackageTarget(name, 'linux', arch)
-    expect(target).toMatchObject({ platform: 'linux', arch, builderPlatform: '--linux', builderArch: `--${arch}` })
-    expect(parseDesktopPackageInvocation([], 'linux', arch).target).toEqual(target)
-    expect(desktopElectronBuilderArguments(target, true)).toEqual([
-      'exec', 'electron-builder', '--config', 'electron-builder.config.mjs', '--linux', `--${arch}`, '--publish', 'never', '--dir',
-    ])
-    expect(() => resolveDesktopPackageTarget(name, 'darwin', arch)).toThrow(/requires a Linux/u)
-    expect(() => resolveDesktopPackageTarget(name, 'linux', arch === 'x64' ? 'arm64' : 'x64')).toThrow(/requires a Linux/u)
-  })
-
   it('selects matching runtime and electron-builder architectures', () => {
     expect(resolveDesktopPackageTarget('mac-arm64', 'darwin', 'arm64')).toMatchObject({
       platform: 'darwin', arch: 'arm64', builderPlatform: '--mac', builderArch: '--arm64',
@@ -33,12 +21,19 @@ describe('desktop package target', () => {
     })
   })
 
+  it('builds official Ubuntu AppImages by default', () => {
+    const invocation = parseDesktopPackageInvocation([], 'linux', 'x64')
+    expect(invocation.unsigned).toBe(false)
+    expect(desktopElectronBuilderArguments(invocation.target, false)).toContain('--linux')
+    expect(desktopElectronBuilderArguments(invocation.target, true)).toContain('--dir')
+  })
+
   it('allows an Apple Silicon host to build the Intel target through Rosetta', () => {
     expect(resolveDesktopPackageTarget('mac-x64', 'darwin', 'arm64').arch).toBe('x64')
   })
 
   it('rejects unsupported targets and hosts before building', () => {
-    expect(() => resolveDesktopPackageTarget('linux-riscv64', 'linux', 'riscv64')).toThrow(/unsupported target/u)
+    expect(() => resolveDesktopPackageTarget('linux-x64', 'linux', 'arm64')).toThrow(/Linux x64/u)
     expect(() => resolveDesktopPackageTarget('win-x64', 'darwin', 'arm64')).toThrow(/Windows x64/u)
     expect(() => resolveDesktopPackageTarget('mac-arm64', 'darwin', 'x64')).toThrow(/Apple Silicon/u)
     expect(() => resolveDesktopPackageTarget('mac-arm64', 'linux', 'arm64')).toThrow(/macOS/u)

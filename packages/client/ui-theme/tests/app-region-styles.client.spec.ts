@@ -25,11 +25,11 @@ const SHELL_SHEET = 'client/web/src/base.css'
 /** The mark that stylesheet's rule selects, as authored. */
 const SHELL_DRAG_SELECTOR = "html[data-platform='darwin'] [data-window-drag]"
 
-/** The frame's Windows/Linux caption row, relative to packages/; the other platform's chrome. */
-const DESKTOP_CAPTION = 'client/ui-layout/src/client/AppFrame.module.css'
+/** The frame's Windows caption row, relative to packages/; the other platform's chrome. */
+const WINDOWS_CAPTION = 'client/ui-layout/src/client/AppFrame.module.css'
 
 /** That caption row's selector, as authored. */
-const DESKTOP_CAPTION_SELECTOR = ':global([data-desktop-titlebar]) .frame::before'
+const WINDOWS_CAPTION_SELECTOR = ':global([data-windows-titlebar]) .frame::before'
 
 /** The mark a chrome row puts on the element that owns its drag. */
 const DRAG_MARK = 'data-window-drag'
@@ -42,7 +42,7 @@ const PACKAGES_DIR = fileURLToPath(new URL('../../../', import.meta.url))
 
 const SIDEBAR = 'client/ui-sidebar/src/client/SidebarRoot.module.css'
 const CONVERSATION = 'client/ui-conversation/src/client/skeleton/ConversationRoot.module.css'
-const DOCKKIT = 'client/ui-dockkit/src/components/dockkit.module.css'
+const DOCKKIT = 'client/ui-dockkit/src/client/components/dockkit.module.css'
 const PLUGIN_MANAGER = 'client/ui-plugin-manager/src/client/PluginManagerPage.module.css'
 const PLATFORM_OVERLAY = 'client/ui-settings-account/src/client/PlatformOverlay.module.css'
 
@@ -93,7 +93,7 @@ const CHROME_ROWS: readonly ChromeRow[] = [
   {
     file: DOCKKIT,
     selector: '.tabStrip',
-    markup: 'client/ui-dockkit/src/components/TabPanel.tsx',
+    markup: 'client/ui-dockkit/src/client/components/TabPanel.tsx',
     height: ['height', '28px'],
     inset: ['padding', '10px 6px 0 var(--dsh-dockkit-strip-inline-start, 10px)'],
   },
@@ -241,10 +241,10 @@ describe('window drag-region ownership', () => {
   it('declares the window drag surface in exactly two places', () => {
     // Rows mark themselves instead of each sheet declaring its own drag, so the
     // tree holds one darwin rule — the mark rule in the shell sheet — plus the
-    // Windows/Linux caption row, which is that desktop chrome. A third
+    // Windows caption row, which is that platform's own chrome. A third
     // declaration, a per-sheet row rule, or a darwin band on the frame fails here.
     expect(dragOwners()).toEqual([
-      { file: DESKTOP_CAPTION, selectors: [DESKTOP_CAPTION_SELECTOR] },
+      { file: WINDOWS_CAPTION, selectors: [WINDOWS_CAPTION_SELECTOR] },
       { file: SHELL_SHEET, selectors: [SHELL_DRAG_SELECTOR] },
     ])
   })

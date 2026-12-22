@@ -1,10 +1,10 @@
 /** Inline physical-key recording and revision-aware command editing. */
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import clsx from 'clsx'
-import { ShortcutKeys, focusWithoutRing, observeComposition } from '@deepseek-ai/dsh-client-ui-primitives'
+import { ShortcutKeys, focusWithoutRing, observeComposition } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { ShortcutBinding, ShortcutCommandId, ShortcutEdit, ShortcutRevision } from '@deepseek-ai/dsh-client-shortcuts/protocol'
 import type { ShortcutCatalogEntry } from '@deepseek-ai/dsh-client-shortcuts/client'
-import type { InjectFace, PropsLocale } from '@deepseek-ai/dsh-client-ui-slots'
+import type { InjectFace, PropsLocale } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { ReferenceInjected } from './Reference.tsx'
 import { shortcutFailure, shortcutReadFailure } from './feedback.ts'
 import css from './Reference.module.css'
@@ -41,7 +41,7 @@ EditorProps) {
   const writing = useRef(false)
   /* v8 ignore next -- The effect installs reset before the recorder is enabled. */
   const restart = useRef(() => {})
-  const desktopChords = runtime === 'desktop'
+  const desktopChords = runtime === 'desktop' && (platform === 'macos' || platform === 'windows')
   const targetId = target.id
   const stale = revision !== config.revision
   const report = (text: string): void => { setMessage(text); onError(text) }
@@ -172,8 +172,8 @@ EditorProps) {
         {captured && message === '' ? <ShortcutKeys keys={describeBinding(candidate).keys} className={css.recorded} /> : t('record')}
       </button>
     </div>
-    <span id={descriptionId} className={css.srOnly}>{message || (desktopChords ? '' : t(
-      platform === 'windows' ? 'windows-web-help' : platform === 'macos' ? 'macos-web-help' : 'web-help'))}</span>
+    <span id={descriptionId} className={css.srOnly}>{message || (desktopChords ? '' : t(runtime === 'web'
+      ? platform === 'windows' ? 'windows-web-help' : platform === 'macos' ? 'macos-web-help' : 'web-help' : 'record-help'))}</span>
     {review}
     {retry !== null && !stale && <button type="button" className={css.inlineAction} disabled={readonly}
       onClick={() => { capture(retry, target.id) }}>{t('retry-save')}</button>}

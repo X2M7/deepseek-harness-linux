@@ -3,22 +3,16 @@ import type { AfterPackContext, BeforePackContext } from 'app-builder-lib'
 /** Electron-builder fields asserted by the Desktop release tests. */
 export interface DesktopElectronBuilderConfig {
   readonly appId: string
-  readonly productName: string
-  readonly electronDist: string
   readonly copyright: string
   readonly artifactName: string
   readonly protocols: readonly [{ readonly name: 'DeepSeek Harness'; readonly schemes: readonly ['dsh'] }]
   readonly directories: {
     readonly output: string
   }
-  readonly files: readonly (string | { readonly from: string, readonly to: string, readonly filter: readonly ['**/*'] })[]
-  readonly extraMetadata: { readonly dshDesktopAppId: string, readonly desktopName?: string }
+  readonly files: readonly [...string[], { readonly from: string, readonly to: 'dsh', readonly filter: readonly ['**/*'] }, { readonly from: string, readonly to: 'dsh/node_modules', readonly filter: readonly ['**/*'] }]
+  readonly extraMetadata: { readonly dshDesktopAppId: string }
   readonly asarUnpack: readonly string[]
-  readonly extraResources: readonly [
-    { readonly from: string, readonly to: 'runtime' },
-    { readonly from: string, readonly to: 'icon.png' },
-    ...({ readonly from: string, readonly to: 'tray.ico' } | { readonly from: string, readonly to: 'dsh' | 'dsh/node_modules', readonly filter: readonly ['**/*'] })[],
-  ]
+  readonly extraResources: readonly { readonly from: string, readonly to: 'runtime' | 'icon.png' | 'tray.ico' }[]
   readonly mac: {
     readonly extendInfo: {
       readonly CFBundleLocalizations: readonly string[]
@@ -44,18 +38,6 @@ export interface DesktopElectronBuilderConfig {
       readonly signingHashAlgorithms: readonly string[]
     }
   }
-  readonly linux: {
-    readonly executableName: string
-    readonly executableArgs: readonly []
-    readonly syncDesktopName: true
-    readonly icon: string
-    readonly category: string
-    readonly synopsis: string
-    readonly target: readonly ['AppImage', 'deb', 'rpm']
-    readonly desktop: { readonly entry: { readonly StartupWMClass: string, readonly Keywords: string } }
-  }
-  readonly deb: { readonly packageName: string }
-  readonly rpm: { readonly packageName: string }
   readonly nsis: {
     readonly uninstallDisplayName: '${productName}'
     readonly include: string
@@ -78,8 +60,7 @@ export interface DesktopElectronBuilderConfig {
  * @param env - Packaging environment.
  * @param hostPlatform - Build-host platform used when no explicit target is present.
  * @param hostArch - Build-host architecture used when no explicit target is present.
- * @param preparedRuntime - Verified private qualification runtime; ordinary releases use target-owned resources.
- * @param preparedRuntimeVersion - Version that private runtime declares, which qualification rewrites away from the product version.
+ * @param preparedRuntime - Optional isolated dsh runtime directory; omitted uses target-owned resources.
  * @returns electron-builder configuration.
  */
 export function createElectronBuilderConfig(
@@ -87,7 +68,6 @@ export function createElectronBuilderConfig(
   hostPlatform?: NodeJS.Platform,
   hostArch?: string,
   preparedRuntime?: string,
-  preparedRuntimeVersion?: string,
 ): DesktopElectronBuilderConfig
 
 declare const electronBuilderConfig: DesktopElectronBuilderConfig

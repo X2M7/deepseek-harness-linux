@@ -2,6 +2,7 @@
 import { afterEach, expect, it, vi } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
 import { LocaleRuntime } from '@deepseek-ai/dsh-client-locale/client'
+import { syncedConfig } from '@deepseek-ai/dsh-client-test-runtime'
 import ShortcutsService from '../src/client/index.ts'
 import { initialShortcutConfig } from '../src/protocol.ts'
 import type { DesktopKeyboardApi, DesktopShortcutsApi, ShortcutConfigSnapshot, ShortcutCommandId } from '../src/protocol.ts'
@@ -43,7 +44,7 @@ function mount() {
   ctx.provide('locale', new LocaleRuntime(ctx))
   const dispose = async () => { await ctx.fiber.dispose() }
   disposers.push(dispose)
-  const service = new ShortcutsService(ctx)
+  const service = new ShortcutsService(ctx, syncedConfig({ stopSequenceMs: 500 }))
   return { ctx, service, dispose }
 }
 
@@ -82,22 +83,6 @@ const command = { id: 'test.toggle' as ShortcutCommandId, label: () => 'Toggle',
     'desktop:linux': { code: 'KeyB', modifiers: ['primary'] as const },
   }, regions: ['page'] as const, modals: [],
   resolve: () => ({ status: 'handled' as const, run() {} }) }
-
-it('routes Linux Desktop commands through native input without repeating DOM delivery', async () => {
-  const f = desktop()
-  document.documentElement.dataset.platform = 'linux'
-  const { service } = mount()
-  const run = vi.fn()
-  service.register({ ...command, resolve: () => ({ status: 'handled', run }) })
-  await vi.waitFor(() => { expect(service.config.getSnapshot().status).toBe('ready') })
-  document.body.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyB', key: 'b', ctrlKey: true,
-    bubbles: true, cancelable: true }))
-  expect(run).not.toHaveBeenCalled()
-  const deliver = f.keyboard.subscribe.mock.calls[0]![0]
-  deliver({ kind: 'keyboard', frameName: '', revision: service.config.getSnapshot().revision,
-    code: 'KeyB', control: true, alt: false, shift: false, meta: false, repeat: false })
-  expect(run).toHaveBeenCalledOnce()
-})
 
 it('waits for the Desktop handshake and ignores older get, edit, and broadcast replies', async () => {
   const f = desktop(), first = deferred<ShortcutConfigSnapshot>()

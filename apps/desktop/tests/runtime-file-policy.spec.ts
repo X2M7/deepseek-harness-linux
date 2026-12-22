@@ -8,6 +8,11 @@ import { runtimeFixture } from './runtime-fixture.ts'
 
 const windows = { platform: 'win32' as const, arch: 'x64' }
 
+it.each(['sharp', '@img/sharp-linux-x64', 'plugin/node_modules/@img/sharp-libvips-linux-x64'])('replaces %s only in the Linux x64 payload', (path) => {
+  expect(desktopRuntimeFileExclusion(path, { platform: 'linux', arch: 'x64' }, 'linux-x64-glibc')).toBeDefined()
+  expect(desktopRuntimeFileExclusion(path, windows, 'win32-x64')).toBeUndefined()
+})
+
 it('omits development artifacts while preserving executable modules, assets and license files', async () => {
   const root = mkdtempSync(join(tmpdir(), 'desktop-file-policy-'))
   const source = join(root, 'source')
@@ -95,19 +100,6 @@ it('retains native prebuilds for the selected macOS architecture', () => {
   expect(desktopRuntimeFileExclusion('node-pty/prebuilds/darwin-arm64/pty.node', mac, 'darwin-arm64')).toBeUndefined()
   expect(desktopRuntimeFileExclusion('node-pty/prebuilds/darwin-x64/pty.node', mac, 'darwin-arm64')).toBeDefined()
   expect(desktopRuntimeFileExclusion('node-pty/prebuilds/win32-x64/conpty.node', mac, 'darwin-arm64')).toBeDefined()
-})
-
-it.each(['x64', 'arm64'])('retains Linux %s confinement, locking and terminal binaries', (arch) => {
-  const linux = { platform: 'linux' as const, arch }
-  const engine = arch === 'x64' ? 'linux-x64' : 'wasm'
-  for (const path of [
-    `@deepseek-ai/node-addon-system-linux-${arch}/bin/landlock-run`,
-    `@deepseek-ai/node-addon-system-linux-${arch}/bin/glibc/system.node`,
-    `@deepseek-ai/node-addon-system-linux-${arch}/bin/musl/system.node`,
-    `node-pty/prebuilds/linux-${arch}/pty.node`,
-    `node-pty/prebuilds/linux-${arch}/spawn-helper`,
-  ]) expect(desktopRuntimeFileExclusion(path, linux, engine), path).toBeUndefined()
-  expect(desktopRuntimeFileExclusion('node-pty/prebuilds/darwin-x64/pty.node', linux, engine)).toBeDefined()
 })
 
 it.each([

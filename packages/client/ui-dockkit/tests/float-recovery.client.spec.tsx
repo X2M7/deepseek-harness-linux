@@ -7,10 +7,10 @@
  */
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { act, cleanup, fireEvent, render } from '@testing-library/react'
-import { FloatLayer } from '../src/components/FloatLayer.tsx'
-import type { DockIntents } from '../src/contract/adapter.ts'
-import type { FloatRect, PaneId } from '../src/contract/types.ts'
-import { floatRect, getPane } from '../src/engine/tree.ts'
+import { FloatLayer } from '../src/client/components/FloatLayer.tsx'
+import type { DockIntents } from '../src/client/contract/adapter.ts'
+import type { FloatRect, PaneId } from '../src/client/contract/types.ts'
+import { floatRect, getPane } from '../src/client/engine/tree.ts'
 import { seededController, TEST_LABELS } from './fixtures.client.ts'
 
 let now = 0
@@ -427,8 +427,8 @@ describe('the viewport projection', () => {
   })
 
   it('keeps the 20px floor on a Windows root that publishes no caption height', () => {
-    document.documentElement.setAttribute('data-desktop-titlebar', '')
-    onTestFinished(() => { document.documentElement.removeAttribute('data-desktop-titlebar') })
+    document.documentElement.setAttribute('data-windows-titlebar', '')
+    onTestFinished(() => { document.documentElement.removeAttribute('data-windows-titlebar') })
     const h = mounted({ x: 100, y: 0, width: 300, height: 200 })
     expect(h.top()).toBe(20)
   })

@@ -7,11 +7,7 @@ import type { DesktopUpdateState } from '../src/ipc.ts'
 import { DesktopUpdatePreparationError } from '../src/update-error.ts'
 import { zh } from '../src/locale.ts'
 
-const app = vi.hoisted(() => ({ isPackaged: false }))
-vi.mock('electron', () => ({ app }))
-vi.mock('node:fs', async importOriginal => ({
-  ...await importOriginal<typeof import('node:fs')>(), existsSync: () => true,
-}))
+vi.mock('electron', () => ({ app: { isPackaged: false } }))
 vi.mock('electron-updater', () => ({
   default: { autoUpdater: { autoDownload: true, autoInstallOnAppQuit: true } },
 }))
@@ -51,7 +47,7 @@ describe('desktop release metadata', () => {
 const coordinators: InstanceType<typeof DesktopUpdateCoordinator>[] = []
 afterEach(() => { for (const item of coordinators.splice(0)) item.dispose() })
 
-function fixture(channel: 'nightly' | 'stable' = 'nightly', version = '1.1.0-alpha.1', discard?: (updater: AppUpdater) => Promise<void>) {
+function fixture(channel: 'nightly' | 'stable' | 'develop' = 'nightly', version = '1.1.0-alpha.1', discard?: (updater: AppUpdater) => Promise<void>) {
   const events = new EventEmitter()
   const checkForUpdates = vi.fn(async () => ({
     isUpdateAvailable: true,
@@ -77,24 +73,6 @@ function fixture(channel: 'nightly' | 'stable' = 'nightly', version = '1.1.0-alp
 }
 
 describe('desktop update coordinator', () => {
-  it.each(['linux', 'darwin', 'win32'] as const)('checks packaged update feeds only on supported platforms (%s)', async (platform) => {
-    vi.stubGlobal('process', { ...process, platform, resourcesPath: '/packaged/resources' })
-    app.isPackaged = true
-    try {
-      const f = fixture()
-      f.coordinator.dispose()
-      const coordinator = new DesktopUpdateCoordinator(state => state, f.beforeRestart, f.updater, undefined, () => '1.1.0-alpha.1')
-      coordinators.push(coordinator)
-      const result = await coordinator.check(true)
-      expect(f.checkForUpdates).toHaveBeenCalledTimes(platform === 'linux' ? 0 : 1)
-      expect(result.phase).toBe(platform === 'linux' ? 'error' : 'available')
-      expect(f.downloadUpdate).not.toHaveBeenCalled()
-    } finally {
-      app.isPackaged = false
-      vi.unstubAllGlobals()
-    }
-  })
-
   it.each(['stop-failed', 'fullscreen-timeout'] as const)('keeps safe %s diagnostics separate and clears them on an explicit retry', async (kind) => {
     const f = fixture()
     await f.coordinator.check()
@@ -266,7 +244,7 @@ it.each([new DesktopUpdatePreparationError('stop-failed', 'private diagnostic'),
 })
 
 
-it.each(['nightly', 'stable'] as const)('accepts newer prereleases on the selected %s channel', async (channel) => {
+it.each(['nightly', 'stable', 'develop'] as const)('accepts newer prereleases on the selected %s channel', async (channel) => {
   const f = fixture(channel, '1.0.0')
   expect(f.updater.channel).toBe(channel)
   expect(f.updater.allowPrerelease).toBe(true)
@@ -278,7 +256,7 @@ it.each(['nightly', 'stable'] as const)('accepts newer prereleases on the select
   }
 })
 
-it.each(['nightly', 'stable'] as const)('rejects older, equal and malformed versions on %s', async (channel) => {
+it.each(['nightly', 'stable', 'develop'] as const)('rejects older, equal and malformed versions on %s', async (channel) => {
   for (const version of ['0.9.0', '1.0.0-rc.1', '1.0.0', 'invalid']) {
     const f = fixture(channel, '1.0.0')
     f.checkForUpdates.mockResolvedValueOnce({ isUpdateAvailable: true, updateInfo: { version } })

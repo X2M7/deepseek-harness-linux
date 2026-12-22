@@ -25,10 +25,6 @@
   --dsh-scrollbar-thumb-hover: var(--dsw-alias-scrollbar-hover-l2);
 }
 
-:global([data-animating]:not([data-dragging])) .root {
-  transition: width var(--ds-transition-duration-slow) var(--ds-ease-in-out);
-}
-
 /* macOS desktop: the AppFrame column owns the translucent sidebar tint; an
    opaque fill here would sit on top of it and block the window vibrancy. */
 :global([data-platform='darwin']) .root {
@@ -43,62 +39,62 @@
 }
 
 /* The brand stays in the sidebar; fixed caption controls survive zero-width collapse. */
-:global([data-desktop-titlebar]) .root .logoRow {
+:global([data-windows-titlebar]) .root .logoRow {
   height: 40px;
   margin: 0;
   padding: 0;
 }
 
-:global([data-desktop-titlebar]) .toggle {
+:global([data-windows-titlebar]) .toggle {
   position: fixed;
-  top: calc((var(--dsh-desktop-titlebar-height) - 28px) / 2);
-  left: calc(env(titlebar-area-x, 0px) + 12px);
+  top: calc((var(--dsh-windows-titlebar-height) - 28px) / 2);
+  left: 12px;
   z-index: 30;
   -webkit-app-region: no-drag;
 }
 
-:global([data-desktop-titlebar]) .root.collapsed .logoRow {
+:global([data-windows-titlebar]) .root.collapsed .logoRow {
   height: 0;
 }
 
-:global([data-desktop-titlebar]) .root:not(.collapsed) .brand {
+:global([data-windows-titlebar]) .root:not(.collapsed) .brand {
   padding-left: 8px;
 }
 
-:global([data-desktop-titlebar]) .brandIdentity {
+:global([data-windows-titlebar]) .brandIdentity {
   transform: translateY(1px);
 }
 
-:global([data-desktop-titlebar]) .brandMark {
+:global([data-windows-titlebar]) .brandMark {
   transform: translateX(1px);
 }
 
-:global([data-desktop-titlebar]) .brandName {
+:global([data-windows-titlebar]) .brandName {
   font-weight: 400;
 }
 
-:global([data-desktop-titlebar]) .root.collapsed {
+:global([data-windows-titlebar]) .root.collapsed {
   padding: 0;
 }
 
-:global([data-desktop-titlebar]) .root:not(.collapsed) .newSession {
+:global([data-windows-titlebar]) .root:not(.collapsed) .newSessionRow {
   margin-top: 6px;
 }
 
-:global([data-desktop-titlebar]) .collapsed .panelList,
-:global([data-desktop-titlebar]) .collapsed .regionArea,
-:global([data-desktop-titlebar]) .collapsed .footArea {
+:global([data-windows-titlebar]) .collapsed .panelList,
+:global([data-windows-titlebar]) .collapsed .regionArea,
+:global([data-windows-titlebar]) .collapsed .footArea {
   display: none;
 }
 
-:global(html[data-desktop-titlebar]:has([data-sidebar-collapsed='true'])) {
-  --dsh-desktop-menu-start: 84px;
+:global(html[data-windows-titlebar]:has([data-sidebar-collapsed='true'])) {
+  --dsh-windows-menu-start: 84px;
 }
 
-:global([data-desktop-titlebar]) .collapsed .newSession {
+:global([data-windows-titlebar]) .collapsed .newSession {
   position: fixed;
-  top: calc((var(--dsh-desktop-titlebar-height) - 28px) / 2);
-  left: calc(env(titlebar-area-x, 0px) + 48px);
+  top: calc((var(--dsh-windows-titlebar-height) - 28px) / 2);
+  left: 48px;
   margin: 0;
   padding: 0;
   border: none;
@@ -106,34 +102,48 @@
   -webkit-app-region: no-drag;
 }
 
-:global([data-desktop-titlebar]) .railIn .iconButton,
-:global([data-desktop-titlebar]) .railIn .newSession {
+:global([data-windows-titlebar]) .railIn .iconButton,
+:global([data-windows-titlebar]) .railIn .newSession {
   animation: none;
 }
 
-:global([data-desktop-titlebar]) .collapsed .toggle,
-:global([data-desktop-titlebar]) .collapsed .newSession {
+:global([data-windows-titlebar]) .collapsed .toggle,
+:global([data-windows-titlebar]) .collapsed .newSession {
   width: 28px;
   height: 28px;
   border-radius: var(--dsw-radius-sm);
   color: var(--dsw-alias-label-secondary);
 }
 
-:global([data-desktop-titlebar]) .collapsed .toggle .panelIcon {
+:global([data-windows-titlebar]) .collapsed .toggle .panelIcon {
   display: inline;
 }
 
 /* Scrollbars in the column are a pointer affordance: the shell adds this
-   class whenever the pointer is not inside (SidebarRoot.tsx owns the linger),
+   class whenever the pointer is not inside (SidebarRoot.tsx tracks it),
    and rebinding ui-theme's indirection pair to `transparent` takes the thumb
    out of every scroll region nested under it — the workspace browser's
    session list. `transparent` rather than `display: none` on the bar:
    the reservation (`scrollbar-gutter: stable` on the list) stays in force, so
    revealing the thumb never reflows a row. Rebinding contract and the two
-   rendering paths it reaches: ui-theme's README. */
+   rendering paths it reaches: ui-theme's README.
+   The thumb stays drawn for 500ms after the pointer leaves, then fades out
+   linearly over 200ms; an eased or shorter fade of this pale thumb completes
+   most of its change in a few frames and reads as a cut. Only the quiet state
+   carries the transition, so a reveal is immediate and a pointer that returns
+   during the delay sees no change. The collapse rule's `transition: width`
+   below replaces this one, so a leave during collapse or expand hides at once. */
 .root.quietBars {
   --dsh-scrollbar-thumb: transparent;
   --dsh-scrollbar-thumb-hover: transparent;
+  transition:
+    --dsh-scrollbar-thumb 200ms linear 500ms,
+    --dsh-scrollbar-thumb-hover 200ms linear 500ms;
+}
+
+/* The width follows the frame's track easing, which its owner props report. */
+.root[data-sidebar-animating] {
+  transition: width var(--ds-transition-duration-slow) var(--ds-ease-in-out);
 }
 
 /* Collapse phase 1: the whole frozen-width content fades out in place over
@@ -156,12 +166,26 @@
    rail right edge over the remaining 150ms of the AppFrame track transition.
    The bottom-pinned settings seat shares their opacity timeline but stays
    horizontally fixed. Only a live collapse gets .railIn; a cold collapsed
-   render stays static. */
+   render stays static. The New Session row animates each direct output of its
+   slot. Only the slot's children outlets are transparent: a layer's own wrapper
+   moves as one item, not together with a second animation on its descendants.
+   A layer from another package sits between `.railIn` and this package's
+   content in that outlet, which starts this package's style scope again;
+   naming `:scope` lets `.railIn` match outside the scope, and `:where()`
+   keeps the specificity. The `.collapsed` rules for the New session button
+   below use the same form. */
 .railIn .iconButton,
-.railIn .newSession,
+.railIn .newSessionRow > :global([data-slot='sidebar.session.action']) > *,
+.railIn .newSessionRow [data-slot-children='sidebar.session.action']:where(:scope, *):not(:where(
+  [data-slot='sidebar.session.action'] :not([data-slot-children='sidebar.session.action']) *
+)) > *,
 .railIn .panelList,
 .railIn .regionArea {
   animation: rail-in 150ms var(--ds-ease-in-out) backwards;
+}
+
+.railIn .newSessionRow [data-slot-children='sidebar.session.action']:where(:scope, *) {
+  animation: none;
 }
 
 .railIn .footArea {
@@ -415,19 +439,29 @@
   white-space: nowrap;
 }
 
+/* New session fills the row; the session-action HOC layer renders it, then the occupant's controls. */
+.newSessionRow {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 calc(var(--dsh-sidebar-paint-inset) + 1px) 6px;
+}
+
 /* New Session: 38px bar, 12px radius (figma 133:7634 geometry, squared-off
    corners); collapsed it renders as the rail's plain icon control. */
 .newSession {
   container-type: inline-size;
   position: relative;
-  flex: none;
+  flex: 1 1 auto;
+  min-width: 0;
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 0;
   height: 38px;
   padding: 8px 12px;
-  margin: 0 calc(var(--dsh-sidebar-paint-inset) + 1px);
+  margin: 0;
   box-sizing: border-box;
   border: 0.5px solid var(--dsw-alias-border-l3);
   border-radius: var(--dsw-radius-md);
@@ -446,42 +480,55 @@
   }
 }
 
+:global([data-platform='darwin']) :where(.root:not([role='dialog'])) .newSession {
+  transition: background-color var(--ds-transition-duration) var(--ds-ease-in-out);
+}
+
 /* macOS: the themed elevated fill reads as a foreign slab on the vibrancy
    sidebar; a white wash sits in the glass like native macOS sidebar
-   controls; the glass tokens lower its alpha in dark mode. */
-:global([data-platform='darwin']) :where(.root:not([role='dialog'])) .newSession {
+   controls; the glass tokens lower its alpha in dark mode. Window fullscreen
+   paints the opaque Web sidebar fill, so the Web control fills return. */
+:global([data-platform='darwin']:not([data-fullscreen])) :where(.root:not([role='dialog'])) .newSession {
   background: var(--dsw-specific-sidebar-glass-fill);
 }
 
 @media (hover: hover) {
-  :global([data-platform='darwin']) :where(.root:not([role='dialog'])) .newSession:hover {
+  :global([data-platform='darwin']:not([data-fullscreen])) :where(.root:not([role='dialog'])) .newSession:hover {
     background: var(--dsw-specific-sidebar-glass-hover);
   }
 }
 
-.collapsed .newSession {
-  align-self: flex-start;
+/* The rail stacks the occupant's controls under the New session icon. */
+.collapsed .newSessionRow {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  margin: 0 0 12px;
+}
+
+.collapsed :where(:scope, *) .newSession {
+  flex: none;
   width: 36px;
   height: 36px;
   padding: 0;
-  margin: 0 0 12px;
+  margin: 0;
   gap: 0;
   border-color: transparent;
   background: transparent;
 }
 
 @media (hover: hover) {
-  .collapsed .newSession:hover {
+  .collapsed :where(:scope, *) .newSession:hover {
     background-color: var(--dsw-alias-interactive-bg-hover);
   }
 }
 
-:global([data-platform='darwin']) :where(.root:not([role='dialog'])).collapsed .newSession {
+:global([data-platform='darwin']:not([data-fullscreen])) :where(.root:not([role='dialog'])).collapsed .newSession {
   background: var(--dsw-specific-sidebar-glass-collapsed-fill);
 }
 
 @media (hover: hover) {
-  :global([data-platform='darwin']) :where(.root:not([role='dialog'])).collapsed .newSession:hover {
+  :global([data-platform='darwin']:not([data-fullscreen])) :where(.root:not([role='dialog'])).collapsed .newSession:hover {
     background: var(--dsw-specific-sidebar-glass-collapsed-hover);
   }
 }
@@ -492,7 +539,7 @@
   white-space: nowrap;
 }
 
-.collapsed .newSessionLabel {
+.collapsed :where(:scope, *) .newSessionLabel {
   max-width: 0;
 }
 
@@ -592,7 +639,15 @@
   pointer-events: none;
 }
 
-:global([data-platform='darwin']) .scrollFade,
+:global([data-platform='darwin']) .scrollFade {
+  opacity: 1;
+  transition: opacity var(--ds-transition-duration) var(--ds-ease-in-out);
+}
+
+:global([data-platform='darwin']:not([data-fullscreen])) .scrollFade {
+  opacity: 0;
+}
+
 .collapsed .scrollFade,
 .collapsed .scrollArea::before,
 .collapsed .scrollArea::after {
@@ -661,6 +716,27 @@
   outline-offset: -2px;
 }
 
+/* A panel's trailing content follows the title in the row's flow: a row without content keeps its full title width,
+   and the title yields room only to content that shows. Where the pointer hovers, the content rests at the row's end
+   and gives way to the unpin action; elsewhere it stays before the action, which always shows. On the collapsed rail it
+   sits over the icon's top trailing corner. */
+.panelTrailing {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  margin-left: auto;
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 12px;
+  line-height: 18px;
+  font-variant-numeric: tabular-nums;
+}
+
+.collapsed .panelTrailing {
+  position: absolute;
+  right: 5px;
+  top: 5px;
+}
+
 @media (hover: hover) {
   .panelUnpin { opacity: 0; }
   .panelEntry:hover { background-color: var(--dsw-alias-interactive-bg-hover); }
@@ -668,6 +744,17 @@
   .panelUnpin:hover { color: var(--dsw-alias-label-primary); }
   .panelEntry:hover .panelUnpin,
   .panelEntry:has(:focus-visible) .panelUnpin { opacity: 1; }
+
+  /* The unpin action shows only while its row is hovered or holds keyboard focus, so trailing content rests in the
+     action's place, as a Session row's time rests in the place of its actions: its trailing edge is the unpin glyph's,
+     7px from the row's, and its box fills the rest of the 38px the row keeps for the action. */
+  .panelEntryWide .panelRow { padding-right: 7px; }
+  .panelEntryWide .panelTrailing {
+    justify-content: flex-end;
+    min-width: 31px;
+  }
+  .panelEntry:has(.panelUnpin):hover .panelTrailing,
+  .panelEntry:has(.panelUnpin):has(:focus-visible) .panelTrailing { opacity: 0; }
 }
 
 .panelList {
@@ -807,15 +894,25 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  :global([data-animating]:not([data-dragging])) .root,
+  :global([data-platform='darwin']) :where(.root:not([role='dialog'])) .newSession,
+  :global([data-platform='darwin']) .scrollFade,
+  .root[data-sidebar-animating],
   .wide,
   .fading > *,
   .railIn .iconButton,
-  .railIn .newSession,
+  .railIn .newSessionRow > :global([data-slot='sidebar.session.action']) > *,
+  .railIn .newSessionRow [data-slot-children='sidebar.session.action']:where(:scope, *):not(:where(
+    [data-slot='sidebar.session.action'] :not([data-slot-children='sidebar.session.action']) *
+  )) > *,
   .railIn .panelList,
   .railIn .footArea,
   .railIn .regionArea {
     transition: none;
     animation: none;
+  }
+
+  /* The delay is not motion: keep it and drop only the fade. */
+  .root.quietBars {
+    transition-duration: 0s;
   }
 }

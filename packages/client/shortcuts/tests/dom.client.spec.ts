@@ -9,7 +9,7 @@ import type { ShortcutCommandId } from '../src/protocol.ts'
 let dispose: (() => void) | undefined
 afterEach(() => { dispose?.(); document.body.replaceChildren(); vi.restoreAllMocks() })
 
-function mount(runtime: 'desktop' | 'web' = 'web', platform: 'macos' | 'windows' | 'linux' = 'windows') {
+function mount(runtime: 'desktop' | 'web' = 'web', platform: 'macos' | 'windows' = 'windows') {
   const registry = new ShortcutRegistry(runtime, platform)
   const run = vi.fn()
   registry.register({ id: 'shortcuts.open' as ShortcutCommandId, label: () => 'Shortcuts', aliases: [],
@@ -32,12 +32,12 @@ const press = (target: EventTarget, extra: KeyboardEventInit = {}) => {
   return event
 }
 
-it.each(['macos', 'windows', 'linux'] as const)('leaves configurable %s shortcuts to native input while retaining DOM fixed-action observation', (platform) => {
+it.each(['macos', 'windows'] as const)('leaves configurable %s shortcuts to native input while retaining DOM fixed-action observation', (platform) => {
   const { registry, input, run } = mount('desktop', platform)
   dispose?.()
   const fixed = vi.fn<(input: ShortcutFixedInput) => void>()
   dispose = installKeyboard(window, registry, fixed, true)
-  expect(press(input, { ctrlKey: platform !== 'macos', metaKey: platform === 'macos' }).defaultPrevented).toBe(false)
+  expect(press(input, { ctrlKey: platform === 'windows', metaKey: platform === 'macos' }).defaultPrevented).toBe(false)
   registry.configure({ ...registry.config.getSnapshot(), revision: 'pair' as never,
     document: { schemaVersion: 2, profiles: { [`desktop:${platform}`]: {
       'shortcuts.open': { code: 'KeyF', secondCode: 'KeyG', modifiers: [] },
@@ -190,6 +190,27 @@ it('blocks background commands during dialogs and gives terminal input ownership
   const terminal = document.createElement('div'); terminal.className = 'xterm'; terminal.append(input); document.body.append(terminal)
   expect(press(input).defaultPrevented).toBe(false)
   fireEvent.blur(window)
+})
+
+it('updates shortcut ownership when a mounted popup opens and closes', () => {
+  const popup = document.createElement('div')
+  document.body.append(popup)
+  const registry = new ShortcutRegistry('web', 'windows')
+  const fixed = vi.fn<(input: ShortcutFixedInput) => void>()
+  dispose = installKeyboard(window, registry, fixed)
+
+  press(document.body)
+  expect(fixed.mock.lastCall?.[0]).toMatchObject({ type: 'keydown', context: { modal: null } })
+  fixed.mockClear()
+  popup.dataset.menuPopup = ''
+  press(document.body)
+  expect(fixed).toHaveBeenNthCalledWith(1, { type: 'reset' })
+  expect(fixed.mock.lastCall?.[0]).toMatchObject({ type: 'keydown', context: { modal: 'other' } })
+  fixed.mockClear()
+  delete popup.dataset.menuPopup
+  press(document.body)
+  expect(fixed).toHaveBeenNthCalledWith(1, { type: 'reset' })
+  expect(fixed.mock.lastCall?.[0]).toMatchObject({ type: 'keydown', context: { modal: null } })
 })
 
 it('routes body focus and window-delivered input through the same application command', () => {

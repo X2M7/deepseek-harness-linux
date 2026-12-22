@@ -24,8 +24,8 @@ export interface ShortcutCommand {
   readonly defaults: Readonly<Partial<Record<ShortcutProfile, ShortcutBinding>>>
   readonly regions: readonly ShortcutRegion[]
   /**
-   * Allowed modal identifiers for Web keyboard input and explicit menu actions;
-   * Desktop keyboard bindings take priority.
+   * Allowed modal identifiers for Web/Linux keyboard input and explicit menu actions;
+   * Windows/macOS Desktop keyboard bindings take priority.
    */
   readonly modals: readonly string[]
   resolve(context: ShortcutContext): ShortcutResolution
@@ -86,6 +86,10 @@ export interface Shortcuts {
   readonly catalog: ObservableSnapshot<readonly ShortcutCatalogEntry[]>
   readonly config: ObservableSnapshot<ShortcutConfigSnapshot>
   readonly fixedCatalog: ObservableSnapshot<readonly ShortcutFixedCatalogEntry[]>
+  /**
+   * Host-configured maximum interval between the two Escape presses of a stop sequence, in milliseconds;
+   * each read returns the latest synced value.
+   */
   readonly stopSequenceMs: number
   /**
    * Contribute one fixed action and reserve its keys against editable bindings.

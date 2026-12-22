@@ -45,7 +45,7 @@ afterEach(() => {
   state.views.length = 0; state.sessions.length = 0; state.loadFailure = undefined; state.loadBarrier = undefined
   vi.clearAllMocks(); vi.unstubAllEnvs()
 })
-function setup(platform: 'darwin' | 'win32' | null = 'darwin') {
+function setup(platform: 'darwin' | 'win32' | 'linux' = 'darwin') {
   let blocked = false
   const removeChildView = vi.fn()
   const owner = Object.assign(new EventEmitter(), {
@@ -134,29 +134,20 @@ it('blocks cross-origin navigation and redirects', async () => {
   manager.close()
 })
 
-it('injects the deployment and client identity headers only at the Platform origin', async () => {
-  const { manager, owner } = setup()
+it.each([['darwin', 'desktop-mac'], ['win32', 'desktop-win'], ['linux', 'desktop-linux']] as const)('injects %s client identity headers only at the Platform origin', async (platform, header) => {
+  const { manager, owner } = setup(platform)
   manager.setSession({ origin: 'https://platform.deepseek.com', userId: null, token: 'fixture-secret',
     requestHeaders: { cookie: 'gate=synthetic', 'x-deployment': 'harness' } })
   await manager.open(owner, 'usage', bounds)
   const request = { Cookie: 'route=user', 'x-client-platform': 'stale', 'x-deployment': 'stale' }
   expect(interceptHeaders(1, 'https://platform.deepseek.com/api/v0/users/current', request)).toEqual({
     'x-deployment': 'harness', cookie: 'route=user; gate=synthetic', 'x-client-bundle-id': '',
-    'x-client-platform': 'desktop-mac', 'x-client-version': '1.2.3', 'x-client-locale': 'en_US',
+    'x-client-platform': header, 'x-client-version': '1.2.3', 'x-client-locale': 'en_US',
     'x-client-timezone-offset': String(-new Date().getTimezoneOffset() * 60),
   })
   // A redirect to another origin keeps the injected headers out of the follow-up request.
   expect(interceptHeaders(1, 'https://login.example.com/authorize', request)).toEqual({})
   manager.close()
-})
-
-it('uses the supported web identity for Linux Platform documents', async () => {
-  const { manager, owner } = setup(null)
-  await manager.open(owner, 'usage', bounds)
-  expect(interceptHeaders(1, 'https://platform.deepseek.com/usage', {})).toMatchObject({
-    'x-client-platform': 'web', 'x-client-version': '1.2.3', 'x-client-locale': 'en_US',
-  })
-  await manager.dispose()
 })
 
 it('samples the language and UTC offset on every Platform request', async () => {
