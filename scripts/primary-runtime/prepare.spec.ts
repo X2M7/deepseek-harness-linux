@@ -1,9 +1,11 @@
 import { readFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 import { mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
+import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
-import { basename, join } from 'node:path'
+import { basename, dirname, join } from 'node:path'
 import { zipSync } from 'fflate'
+import { satisfies } from 'semver'
 import { expect, it } from 'vitest'
 import { downloadPrimaryRuntimeAsset, primaryRuntimePayloadDigest, prunePnpmForeignNativePackages, smokePrimaryRuntime, unpackPrimaryRuntimeWheel } from './prepare.ts'
 import lock from './lock.json' with { type: 'json' }
@@ -146,6 +148,19 @@ it('keeps carrier pnpm versions aligned with the shared payload build', () => {
   }
   expect(desktop.devDependencies.pnpm).toBe(root.devDependencies.pnpm)
   expect(root.packageManager).toBe(`pnpm@${root.devDependencies.pnpm}`)
+})
+
+// pnpm carries its own node-gyp dependencies inside the published archive, outside the workspace lockfile.
+it.each([
+  ['semver', '^7.8.6'],
+  ['tar', '^8.0.2'],
+  ['undici', '^6.29.1 || ^7.30.2 || ^8.12.4'],
+] as const)('ships a patched copy of %s inside the bundled pnpm', (name, range) => {
+  const directory = dirname(createRequire(import.meta.url).resolve('pnpm'))
+  const path = join(directory, 'dist', 'node_modules', name, 'package.json')
+  const manifest = JSON.parse(readFileSync(path, 'utf8')) as { name: string; version: string }
+  expect(manifest.name).toBe(name)
+  expect(satisfies(manifest.version, range), `${name}@${manifest.version} must satisfy ${range}`).toBe(true)
 })
 
 it.each([

@@ -61,6 +61,10 @@ export function createElectronBuilderConfig(
   if (packagesLinux && env.DSH_DESKTOP_LINUX_FORMAT !== undefined && env.DSH_DESKTOP_LINUX_FORMAT !== 'deb') {
     throw new Error('desktop package: DSH_DESKTOP_LINUX_FORMAT must be deb when specified')
   }
+  const debRevision = packagesLinux ? env.DSH_DESKTOP_DEB_REVISION : undefined
+  if (debRevision !== undefined && !/^[1-9][0-9]*$/u.test(debRevision)) {
+    throw new Error('desktop package: DSH_DESKTOP_DEB_REVISION must be a positive integer')
+  }
   if (env.DSH_DESKTOP_UNSIGNED !== undefined && !['0', '1'].includes(env.DSH_DESKTOP_UNSIGNED)) {
     throw new Error('desktop package: DSH_DESKTOP_UNSIGNED must be 0 or 1')
   }
@@ -296,7 +300,11 @@ export function createElectronBuilderConfig(
       target: env.DSH_DESKTOP_LINUX_FORMAT === 'deb' ? ['deb'] : ['AppImage', 'deb', 'rpm'],
       desktop: { entry: { StartupWMClass: 'deepseek-harness-linux', Keywords: 'AI;Development;DeepSeek;' } },
     },
-    deb: { packageName: 'deepseek-harness-linux' },
+    deb: {
+      packageName: 'deepseek-harness-linux',
+      // FpmTarget appends these arguments after the CI build number. Only the Debian revision changes.
+      ...(debRevision === undefined ? {} : { fpm: ['--iteration', debRevision] }),
+    },
     rpm: { packageName: 'deepseek-harness-linux' },
     nsis: {
       uninstallDisplayName: '${productName}',

@@ -38,7 +38,25 @@ describe('community Linux packaging', () => {
     expect(() => createElectronBuilderConfig({ DSH_DESKTOP_LINUX_FORMAT: 'other' }, 'linux', 'x64')).toThrow(/DSH_DESKTOP_LINUX_FORMAT/u)
   })
 
-  // electron-builder compiles its complete configuration schema on the first validation.
+  // The first schema validation compiles electron-builder's complete configuration schema.
+  it('passes a Debian revision through to fpm without changing the product or artifact name', async () => {
+    const environment = loadDesktopPackageEnvironment('linux', {
+      DSH_DESKTOP_LINUX_FORMAT: 'deb', DSH_DESKTOP_DEB_REVISION: '1', BUILD_NUMBER: '456',
+    })
+    const config = createElectronBuilderConfig(environment, 'linux', 'x64')
+    await validateConfiguration(config, { isEnabled: false })
+    expect(config.deb.fpm).toEqual(['--iteration', '1'])
+    expect(config.rpm).not.toHaveProperty('fpm')
+    expect(config.extraMetadata).not.toHaveProperty('version')
+    expect(config.artifactName).toBe('deepseek-harness-${version}-${os}-${arch}.${ext}')
+    expect(createElectronBuilderConfig({}, 'linux', 'arm64').deb).not.toHaveProperty('fpm')
+  }, 20_000)
+
+  it.each(['', '0', '01', '-1', '1.0', '1-2'])('rejects invalid Debian revision %j', (revision) => {
+    expect(() => createElectronBuilderConfig({ DSH_DESKTOP_DEB_REVISION: revision }, 'linux', 'arm64'))
+      .toThrow(/DSH_DESKTOP_DEB_REVISION/u)
+  })
+
   it.each(['x64', 'arm64'])('emits installable %s artifacts without official update metadata', async (arch) => {
     const config = createElectronBuilderConfig({}, 'linux', arch)
     await validateConfiguration(config, { isEnabled: false })

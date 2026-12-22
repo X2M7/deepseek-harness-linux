@@ -36,7 +36,7 @@ The [community releases](https://github.com/X2M7/deepseek-harness-linux/releases
 
 ### Build and run
 
-Use a Linux host with glibc and the same architecture as the target: x86-64 for `x64`, or AArch64 for `arm64`. Cross-compilation and musl-only distributions are not supported by this desktop packaging path. Install Node.js `^24.22.3` or `>=26.13.1` and the repository-pinned pnpm 11.28.5, Git, a C/C++ compiler, Python 3, GNU tar, and musl-tools (`musl-gcc`, used to build the bundled Linux sandbox). Native desktop launch additionally requires a graphical session and Electron's GTK, NSS, ALSA, and GBM system libraries. Read the [development guide](../../docs/development.md) before changing code.
+Use a Linux host with glibc and the same architecture as the target: x86-64 for `x64`, or AArch64 for `arm64`. Cross-compilation and musl-only distributions are not supported by this desktop packaging path. Install Node.js `^24.22.3` or `>=26.13.1` and the repository-pinned pnpm 11.29.1, Git, a C/C++ compiler, Python 3, GNU tar, and musl-tools (`musl-gcc`, used to build the bundled Linux sandbox). Native desktop launch additionally requires a graphical session and Electron's GTK, NSS, ALSA, and GBM system libraries. Read the [development guide](../../docs/development.md) before changing code.
 
 From the repository root, install dependencies and start the desktop development application:
 
@@ -78,6 +78,8 @@ For a manual update, quit the application and install the newer package using th
 ### Continuous integration
 
 The [Linux desktop workflow](../../.github/workflows/linux-desktop.yml) runs focused checks and builds on pull requests and pushes to `main`. A `linux-v<version>` tag matching the Desktop version triggers native amd64 and arm64 builds on GitHub-hosted Ubuntu runners. Each runner installs the Debian package and checks the bundled `dsh --version` and `dsh --help`. The workflow publishes both Debian packages and `SHA256SUMS` after verifying the release assets. The arm64 GUI still needs interactive testing on arm64 hardware.
+
+For a packaging fix, append a positive Debian revision to the tag. For example, `linux-v0.3.0-rc.4-1` publishes package version `0.3.0~rc.4-1` with `dsh 0.3.0-rc.4`. The release filenames include the revision. For a local build, set `DSH_DESKTOP_DEB_REVISION=1` alongside `DSH_DESKTOP_LINUX_FORMAT=deb`.
 
 A manual run can build AppImage, Debian and RPM packages for one architecture as workflow artifacts. Manual runs do not publish a release or require upstream deployment credentials.
 

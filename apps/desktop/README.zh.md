@@ -36,7 +36,7 @@ Desktop 在原生应用中运行 Harness 工作区。本参考文档说明应用
 
 ### 构建与运行
 
-使用采用 glibc、且与目标架构相同的 Linux 主机：`x64` 对应 x86-64，`arm64` 对应 AArch64。此桌面打包路径不支持交叉编译或仅使用 musl 的发行版。请安装 Node.js `^24.22.3` 或 `>=26.13.1`、仓库固定的 pnpm 11.28.5、Git、C/C++ 编译器、Python 3、GNU tar 和 musl-tools（其中的 `musl-gcc` 用于构建内置 Linux 沙箱）。启动原生桌面还需要图形会话及 Electron 依赖的 GTK、NSS、ALSA 和 GBM 系统库。修改代码前，请先阅读[开发指南](../../docs/development.zh.md)。
+使用采用 glibc、且与目标架构相同的 Linux 主机：`x64` 对应 x86-64，`arm64` 对应 AArch64。此桌面打包路径不支持交叉编译或仅使用 musl 的发行版。请安装 Node.js `^24.22.3` 或 `>=26.13.1`、仓库固定的 pnpm 11.29.1、Git、C/C++ 编译器、Python 3、GNU tar 和 musl-tools（其中的 `musl-gcc` 用于构建内置 Linux 沙箱）。启动原生桌面还需要图形会话及 Electron 依赖的 GTK、NSS、ALSA 和 GBM 系统库。修改代码前，请先阅读[开发指南](../../docs/development.zh.md)。
 
 在仓库根目录安装依赖并启动桌面开发应用：
 
@@ -78,6 +78,8 @@ Linux 使用锁定的标准 Node.js 可执行文件 `resources/runtime/primary-r
 ### 持续集成
 
 [Linux 桌面工作流](../../.github/workflows/linux-desktop.yml)在拉取请求和推送至 `main` 时运行专项检查与构建。推送与桌面版本一致的 `linux-v<version>` 标签后，GitHub 托管的 Ubuntu runner 分别在 amd64 和 arm64 上执行原生构建。每台 runner 都安装对应的 Debian 包并检查内置的 `dsh --version` 和 `dsh --help`。工作流核验发布文件后，将两种架构的 Debian 包与 `SHA256SUMS` 一同发布。arm64 图形界面仍需在对应硬件上进行交互测试。
+
+修复打包问题时，在标签末尾追加正整数作为 Debian 修订号。例如，标签 `linux-v0.3.0-rc.4-1` 对应软件包版本 `0.3.0~rc.4-1`，内置命令仍为 `dsh 0.3.0-rc.4`。发布文件名包含修订号。本地构建时，设置 `DSH_DESKTOP_LINUX_FORMAT=deb` 和 `DSH_DESKTOP_DEB_REVISION=1`。
 
 手动运行时，可为选定的架构构建 AppImage、Debian 和 RPM 包，结果保留为工作流产物。手动构建不会对外发布，也无需上游部署凭据。
 

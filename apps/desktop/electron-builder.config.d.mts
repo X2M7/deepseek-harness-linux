@@ -54,7 +54,7 @@ export interface DesktopElectronBuilderConfig {
     readonly target: readonly ['AppImage', 'deb', 'rpm'] | readonly ['deb']
     readonly desktop: { readonly entry: { readonly StartupWMClass: string, readonly Keywords: string } }
   }
-  readonly deb: { readonly packageName: string }
+  readonly deb: { readonly packageName: string; readonly fpm?: readonly ['--iteration', string] }
   readonly rpm: { readonly packageName: string }
   readonly nsis: {
     readonly uninstallDisplayName: '${productName}'
