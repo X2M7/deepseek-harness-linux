@@ -6,7 +6,7 @@ import { createRequire } from 'node:module'
 import { join } from 'node:path'
 import { parseArgs } from 'node:util'
 import { downloadArtifact } from '@electron/get'
-import extractZip from 'extract-zip'
+import extractZip from '@electron-internal/extract-zip'
 import { readPrimaryRuntime } from '../../../packages/skill/tool-workspace-dependencies/src/index.ts'
 import { desktopTargetPlatform, preparedElectronExecutable, resolveDesktopBuildTarget, resolveDesktopTargetBuildPaths } from './desktop-build-paths.mjs'
 import { packagingStep } from './packaging-step.mjs'
@@ -19,18 +19,14 @@ const RUNTIME_ROOT = BUILD_PATHS.runtime
 
 type DesktopTarget = ReturnType<typeof desktopTargetPlatform>
 
-/** Extract the target Electron distribution and return its embedded Node version. */
-async function prepareElectron({ platform, arch }: DesktopTarget): Promise<string> {
+/** Extract Electron for the desktop shell, including Linux builds with a standalone Node Host. */
+async function prepareElectron({ platform, arch }: DesktopTarget): Promise<void> {
   const require = createRequire(import.meta.url)
   const { version } = require('electron/package.json') as { version: string }
   const archive = await packagingStep(process.env.DSH_DESKTOP_PACKAGING_RUN_DIR, 'download:electron',
     () => downloadArtifact({ version, platform, arch, artifactName: 'electron', cacheRoot: BUILD_PATHS.downloads }))
   rmSync(BUILD_PATHS.electron, { recursive: true, force: true })
   await packagingStep(process.env.DSH_DESKTOP_PACKAGING_RUN_DIR, 'extract:electron', () => extractZip(archive, { dir: BUILD_PATHS.electron }))
-  const executable = preparedElectronExecutable(BUILD_PATHS.electron, platform)
-  return execFileSync(executable, ['-p', 'process.versions.node'], {
-    encoding: 'utf8', env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' },
-  }).trim()
 }
 
 function prepareCli({ platform, arch }: DesktopTarget): void {
@@ -55,18 +51,25 @@ async function main(): Promise<void> {
   mkdirSync(RUNTIME_ROOT, { recursive: true })
   const preparePrimary = () => packagingStep(process.env.DSH_DESKTOP_PACKAGING_RUN_DIR, 'prepare:primary-runtime',
     () => preparePrimaryRuntime({ deferSmoke: values['defer-primary-runtime-smoke'] }))
-  let nodeVersion: string
   if (target.platform === 'win32') {
     const [electron, primary] = await Promise.allSettled([prepareElectron(target), preparePrimary()])
     if (electron.status === 'rejected') throw electron.reason
     if (primary.status === 'rejected') throw primary.reason
-    nodeVersion = electron.value
   } else {
-    nodeVersion = await prepareElectron(target)
+    await prepareElectron(target)
     await preparePrimary()
   }
-  const { pnpm } = await readPrimaryRuntime(join(RUNTIME_ROOT, 'primary-runtime'))
+  const manifest = await readPrimaryRuntime(join(RUNTIME_ROOT, 'primary-runtime'))
+  if (manifest.platform !== target.platform || manifest.arch !== target.arch) {
+    throw new Error('desktop runtime: primary-runtime platform or architecture does not match the packaging target')
+  }
+  const { pnpm } = manifest
   if (pnpm === undefined) throw new Error('desktop runtime: primary-runtime manifest has no pnpm version')
+  // Linux uses the standalone Node checked by smokePrimaryRuntime so Sharp loads its own GLib.
+  const nodeVersion = target.platform === 'linux' ? manifest.node
+    : execFileSync(preparedElectronExecutable(BUILD_PATHS.electron, target.platform), ['-p', 'process.versions.node'], {
+      encoding: 'utf8', env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' },
+    }).trim()
   await packagingStep(process.env.DSH_DESKTOP_PACKAGING_RUN_DIR, 'prepare:cli', async () => { prepareCli(target) })
   writeFileSync(join(RUNTIME_ROOT, 'versions.json'), `${JSON.stringify({
     schemaVersion: 1,

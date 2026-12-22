@@ -56,17 +56,20 @@ it('routes original-file requests through the trusted application bridge', async
 })
 
 it('limits product documents to update status and a native confirmation action', async () => {
+  vi.stubGlobal('process', { ...process, platform: 'win32' })
   vi.stubGlobal('location', new URL('dsh-app://app/index.html'))
   await import('../src/preload-app.ts')
   const api = electron.contextBridge.exposeInMainWorld.mock.calls.find(([name]) => name === 'dshDesktop')?.[1] as DshDesktopProductApi
-  await api.updates.status()
-  await api.updates.open()
+  const updates = api.updates
+  if (updates === undefined) throw new Error('Expected desktop update bridge')
+  await updates.status()
+  await updates.open()
   expect(electron.ipcRenderer.invoke.mock.calls).toEqual([[DESKTOP_IPC.updatesStatus], [DESKTOP_IPC.updatesOpen]])
   expect(api).not.toHaveProperty('plugins')
   expect(api).not.toHaveProperty('backend')
-  expect(api.updates).not.toHaveProperty('install')
+  expect(updates).not.toHaveProperty('install')
   const listener = vi.fn()
-  const dispose = api.updates.subscribe(listener)
+  const dispose = updates.subscribe(listener)
   const handler = electron.ipcRenderer.on.mock.calls.find(([channel]) => channel === DESKTOP_IPC.updatesPresentation)?.[1] as
     (event: unknown, state: unknown) => void
   handler({}, { visible: false })
@@ -315,14 +318,17 @@ it.each(['dsh-app://app/?next', 'dsh-app://app/#part', 'https://example.com/'])(
 
 
 it('exposes channel choices and scoped subscriptions without exposing updater objects', async () => {
+  vi.stubGlobal('process', { ...process, platform: 'darwin' })
   vi.stubGlobal('location', new URL('dsh-app://app/index.html'))
   await import('../src/preload-app.ts')
   const api = electron.contextBridge.exposeInMainWorld.mock.calls.find(([name]) => name === 'dshDesktop')?.[1] as DshDesktopProductApi
-  await api.updates.channels.get()
-  await api.updates.channels.set('stable')
+  const channels = api.updates?.channels
+  if (channels === undefined) throw new Error('Expected desktop update channels')
+  await channels.get()
+  await channels.set('stable')
   expect(electron.ipcRenderer.invoke.mock.calls).toEqual([[DESKTOP_IPC.updatesChannelGet], [DESKTOP_IPC.updatesChannelSet, 'stable']])
   const listener = vi.fn()
-  const dispose = api.updates.channels.subscribe(listener)
+  const dispose = channels.subscribe(listener)
   const handler = electron.ipcRenderer.on.mock.calls.find(([channel]) => channel === DESKTOP_IPC.updatesChannelChanged)?.[1] as
     (event: unknown, state: unknown) => void
   const state = { channel: 'stable', unlocked: false, changing: false }
@@ -334,12 +340,26 @@ it('exposes channel choices and scoped subscriptions without exposing updater ob
 
 
 it('exposes nightly confirmation separately from public channel selection', async () => {
+  vi.stubGlobal('process', { ...process, platform: 'win32' })
   vi.stubGlobal('location', new URL('dsh-app://app/'))
   await import('../src/preload-app.ts')
   const api = electron.contextBridge.exposeInMainWorld.mock.calls.find(([name]) => name === 'dshDesktop')?.[1] as DshDesktopProductApi
-  await api.updates.channels.set('develop')
-  await api.updates.channels.unlockNightly()
+  const channels = api.updates?.channels
+  if (channels === undefined) throw new Error('Expected desktop update channels')
+  await channels.set('develop')
+  await channels.unlockNightly()
   expect(electron.ipcRenderer.invoke.mock.calls).toEqual([
     [DESKTOP_IPC.updatesChannelSet, 'develop'], [DESKTOP_IPC.updatesChannelUnlock],
   ])
+})
+
+it('omits update status and channel controls on Linux without a packaged update feed', async () => {
+  vi.stubGlobal('process', { ...process, platform: 'linux' })
+  vi.stubGlobal('location', new URL('dsh-app://app/index.html'))
+  await import('../src/preload-app.ts')
+  const api = electron.contextBridge.exposeInMainWorld.mock.calls.find(([name]) => name === 'dshDesktop')?.[1] as DshDesktopProductApi
+  expect(api).not.toHaveProperty('updates')
+  expect(api).toHaveProperty('fileActions')
+  expect(electron.ipcRenderer.on.mock.calls.filter(([channel]) =>
+    channel === DESKTOP_IPC.updatesPresentation || channel === DESKTOP_IPC.updatesChannelChanged)).toEqual([])
 })

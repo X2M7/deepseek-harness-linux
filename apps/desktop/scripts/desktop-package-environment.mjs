@@ -35,7 +35,8 @@ export function localUnsignedPackageEnvironment(environment = process.env) {
 }
 
 /**
- * Read a machine preset when selected, otherwise the target's required dotenv; no ambient release fallback.
+ * Linux uses the community app ID and ignores official release presets and credentials.
+ * Other platforms read a machine preset or the target's required dotenv.
  * PACKAGE_MACOS_ZIP_COMPRESSION_LEVEL overrides the Mac file setting with 3 or 7; an empty value is invalid.
  * Any defined Mac ZIP override rejects Windows, including an empty value; nonempty Windows overrides reject macOS.
  * PACKAGE_TEST_RELEASE_ID overrides the test preset only; blank retains its configured ID.
@@ -43,7 +44,7 @@ export function localUnsignedPackageEnvironment(environment = process.env) {
  * @param {'win32' | 'darwin' | 'linux'} platform Target platform.
  * @param {NodeJS.ProcessEnv} environment Parent environment, retained only for unrelated build tools.
  * @param {string} appRoot Desktop application directory; relative credential paths resolve here.
- * @param {{ unsigned?: boolean, prepareOnly?: boolean }} options Unsigned presets and Windows preparation-only presets never read signing credentials.
+ * @param {{ unsigned?: boolean, prepareOnly?: boolean, retention?: boolean }} options Retention reads public feed settings for existing artifacts. Unsigned presets and Windows preparation-only presets never read signing credentials.
  * @returns {NodeJS.ProcessEnv} Isolated environment with file-owned release settings.
  */
 export function loadDesktopPackageEnvironment(platform, environment = process.env, appRoot = APP_ROOT, options = {}) {
@@ -57,6 +58,11 @@ export function loadDesktopPackageEnvironment(platform, environment = process.en
   if (zipCompression !== undefined) {
     if (platform !== 'darwin') throw new Error('desktop package: PACKAGE_MACOS_ZIP_COMPRESSION_LEVEL requires macOS')
     if (!['3', '7'].includes(zipCompression)) throw new Error('desktop package: workflow ZIP compression must be 3 or 7')
+  }
+  if (platform === 'linux' && !options.retention) {
+    const filtered = Object.entries(environment).filter(([name]) => !AMBIENT_RELEASE_SETTING.test(name)
+      && !/^(?:DSH_PACKAGING_(?:CONFIG_DIR|PRESET)|DSH_DESKTOP_UPDATE_CHANNEL)$/iu.test(name))
+    return { ...Object.fromEntries(filtered), DSH_DESKTOP_APP_ID: 'net.xumin.deepseek-harness-linux' }
   }
   const preset = environment.DSH_PACKAGING_PRESET
   const files = { win32: '.env.windows', linux: '.env.linux', darwin: '.env.macos' }
@@ -126,13 +132,7 @@ export function validateDesktopPackageEnvironment(environment, target, options =
   resolveDesktopTargetBuildPaths(environment, target.platform, target.arch)
   resolveDesktopAppId(environment)
   resolveNpmRegistry(environment)
-  if (target.platform === 'linux') {
-    if (!options.unsigned) {
-      resolveDesktopPolicyEnvironment(environment)
-      resolveDesktopAutoUpdateConfig(environment, target.platform, target.arch)
-    }
-    return
-  }
+  if (target.platform === 'linux') return
   if (target.platform !== 'darwin' || !options.unsigned) resolveDesktopPolicyEnvironment(environment)
   if (target.platform === 'darwin') resolveMacOSPackageSettings(environment)
   else resolveWindowsPackageSettings(environment)

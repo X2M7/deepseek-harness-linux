@@ -2,7 +2,7 @@ import type { DesktopFileActions } from '@deepseek-ai/dsh-client-ui-file-actions
 /** Typed preload operations exposed only by the Electron shell. */
 
 export type { DesktopChannelState, DesktopChannelChangeResult } from '@deepseek-ai/dsh-client-ui-settings-general/types'
-import type { DesktopChannelBridge, DesktopChannelState } from '@deepseek-ai/dsh-client-ui-settings-general/types'
+import type { DesktopChannelState, DesktopUpdateBridge } from '@deepseek-ai/dsh-client-ui-settings-general/types'
 import type { DesktopKeyboardApi, DesktopShortcutsApi } from '@deepseek-ai/dsh-client-shortcuts/protocol'
 import type { IpcMainInvokeEvent } from 'electron'
 import type { DesktopBrowserBridge } from '@deepseek-ai/dsh-client-ui-sidebar-browser/types'
@@ -112,12 +112,8 @@ export interface DshDesktopProductApi {
    * forwarding consumes it for the document's whole life, so plugins use frame forwarding instead.
    */
   readonly textures: SharedTextureClientExport
-  readonly updates: {
-    readonly channels: DesktopChannelBridge
-    status(): Promise<DesktopUpdatePresentation>
-    open(): Promise<void>
-    subscribe(listener: (state: DesktopUpdatePresentation) => void): () => void
-  }
+  /** Built-in update controls are absent on Linux, whose packages have no update feed. */
+  readonly updates?: DesktopUpdateBridge
 }
 
 /** Scheme of Desktop-owned application documents. */

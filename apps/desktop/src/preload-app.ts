@@ -67,7 +67,8 @@ function createProductApi(): DshDesktopProductApi {
       },
     },
     textures: createSharedTextureClientExport(ipcRenderer),
-    updates: {
+    // Linux releases use manual GitHub downloads and have no updater feed.
+    ...(process.platform === 'linux' ? {} : { updates: {
       channels: {
         get: () => ipcRenderer.invoke(DESKTOP_IPC.updatesChannelGet) as Promise<DesktopChannelState>,
         set: channel => ipcRenderer.invoke(DESKTOP_IPC.updatesChannelSet, channel) as Promise<DesktopChannelChangeResult>,
@@ -85,7 +86,7 @@ function createProductApi(): DshDesktopProductApi {
         ipcRenderer.on(DESKTOP_IPC.updatesPresentation, handle)
         return () => { ipcRenderer.off(DESKTOP_IPC.updatesPresentation, handle) }
       },
-    },
+    } }),
   }
 }
 

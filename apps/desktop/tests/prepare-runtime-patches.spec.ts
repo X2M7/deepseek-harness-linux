@@ -41,7 +41,7 @@ it('classifies the current workspace and shares only runtime patch bytes', () =>
   const { project } = fixture()
   const repository = resolve(import.meta.dirname, '../../..')
   const before = readFileSync(join(repository, 'pnpm-lock.yaml'))
-  const plan = prepareRuntimePatches(project, repository)
+  const plan = prepareRuntimePatches(project, repository, 'linux')
   expect(plan.patches.map(entry => entry.spec)).toEqual(['@earendil-works/pi-ai@1.9.0', 'node-pty@1.2.0-beta.15'])
   expect(plan.workspaceOnly).toHaveLength(10)
   expect(plan.workspaceOnly).toContain('@botiverse/oar')
@@ -71,10 +71,38 @@ it('classifies the current workspace and shares only runtime patch bytes', () =>
     .toThrow('@earendil-works/pi-ai@1.3.0 has no matching patch')
 })
 
+it.each(['linux', 'darwin', 'win32'] as const)('stages only portable version constraints for %s', (platform) => {
+  const { source, project } = fixture()
+  const pins = { 'parent>external': '1.2.3', 'other@^3': '3.1.2', '@scope/dep': '1.0.1' }
+  writeFileSync(join(source, 'pnpm-workspace.yaml'), yaml.dump({
+    patchedDependencies: { 'fixture@1.0.0': 'shared.patch' },
+    overrides: { ...pins, internal: 'link:vendor/internal', local: 'file:../module', alias: 'npm:other@1.0.0',
+      unpinned: '^1.0.0', workspace: 'workspace:*' },
+  }))
+  prepareRuntimePatches(project, source, platform, { 'fixture@1.0.0': shared }, { desktop: '2.0.0' })
+  const settings = yaml.load(readFileSync(join(project, 'pnpm-workspace.yaml'), 'utf8')) as { overrides: Record<string, string> }
+  expect(settings.overrides).toEqual({
+    internal: 'file:./internal.tgz', desktop: '2.0.0', ...(platform === 'linux' ? pins : {}),
+  })
+})
+
+it.each(['internal', 'internal@^1', 'parent>internal', 'parent>internal@^1', 'desktop'])(
+  'rejects Linux workspace override %s replacing a packed dependency or explicit desktop version', (selector) => {
+    const { source, project } = fixture()
+    writeFileSync(join(source, 'pnpm-workspace.yaml'), yaml.dump({
+      patchedDependencies: { 'fixture@1.0.0': 'shared.patch' }, overrides: { [selector]: '1.0.0' },
+    }))
+    const before = readFileSync(join(project, 'pnpm-workspace.yaml'))
+    expect(() => { prepareRuntimePatches(project, source, 'linux', { 'fixture@1.0.0': shared }, { desktop: '2.0.0' }) })
+      .toThrow('conflicting dependency override')
+    expect(readFileSync(join(project, 'pnpm-workspace.yaml'))).toEqual(before)
+  },
+)
+
 it('does not infer version overrides from selected patches', () => {
   const { source, project } = fixture()
   const before = readFileSync(join(source, 'pnpm-workspace.yaml'))
-  prepareRuntimePatches(project, source, { 'fixture@1.0.0': shared }, {})
+  prepareRuntimePatches(project, source, 'linux', { 'fixture@1.0.0': shared }, {})
   expect(yaml.load(readFileSync(join(project, 'pnpm-workspace.yaml'), 'utf8'))).toMatchObject({
     overrides: { internal: 'file:./internal.tgz' }, allowBuilds: { fixture: false },
   })
@@ -84,7 +112,7 @@ it('does not infer version overrides from selected patches', () => {
 
 it('supports an independent runtime patch for a package also patched in the workspace', () => {
   const { source, project } = fixture()
-  const plan = prepareRuntimePatches(project, source, {
+  const plan = prepareRuntimePatches(project, source, 'linux', {
     'fixture@1.0.0': { scope: 'runtime-only', path: 'private.patch', reason: 'Different runtime layout.' },
     'other@2.0.0': { scope: 'runtime-only', path: 'private.patch', reason: 'Runtime-only dependency.' },
   }, {})
@@ -100,24 +128,24 @@ it.each([
   { policy: { 'fixture@1.0.0': { scope: 'runtime-only', path: 'missing.patch', reason: 'Missing file.' } }, message: 'ENOENT' },
 ] satisfies Array<{ policy: Record<string, DesktopRuntimePatch>; message: string }>)('rejects invalid selection: $message', ({ policy, message }) => {
   const { source, project } = fixture()
-  expect(() => { prepareRuntimePatches(project, source, policy, {}) }).toThrow(message)
+  expect(() => { prepareRuntimePatches(project, source, 'linux', policy, {}) }).toThrow(message)
 })
 
 it('rejects shared bytes that differ from the workspace lockfile', () => {
   const { source, project } = fixture()
   writeFileSync(join(source, 'shared.patch'), patch + '\n')
-  expect(() => { prepareRuntimePatches(project, source, { 'fixture@1.0.0': shared }, {}) }).toThrow('root lockfile')
+  expect(() => { prepareRuntimePatches(project, source, 'linux', { 'fixture@1.0.0': shared }, {}) }).toThrow('root lockfile')
 })
 
 it('refuses to write to the workspace or replace an unrelated existing override', () => {
   const { source, project } = fixture()
-  expect(() => { prepareRuntimePatches(source, source, { 'fixture@1.0.0': shared }, {}) }).toThrow('source workspace')
-  expect(() => { prepareRuntimePatches(project, source, { 'fixture@1.0.0': shared }, { internal: '2.0.0' }) }).toThrow('conflicting')
+  expect(() => { prepareRuntimePatches(source, source, 'linux', { 'fixture@1.0.0': shared }, {}) }).toThrow('source workspace')
+  expect(() => { prepareRuntimePatches(project, source, 'linux', { 'fixture@1.0.0': shared }, { internal: '2.0.0' }) }).toThrow('conflicting')
 })
 
 it.each(['version', 'lock hash', 'file bytes', 'workspace-only', 'unused'] as const)('rejects invalid resolved installation: %s', (failure) => {
   const { source, project } = fixture()
-  const plan = prepareRuntimePatches(project, source, { 'fixture@1.0.0': failure === 'workspace-only' ? excluded : shared }, {})
+  const plan = prepareRuntimePatches(project, source, 'linux', { 'fixture@1.0.0': failure === 'workspace-only' ? excluded : shared }, {})
   writeFileSync(join(project, 'pnpm-lock.yaml'), yaml.dump({
     patchedDependencies: Object.fromEntries(plan.patches.map(entry => [entry.spec, failure === 'lock hash' ? 'wrong' : entry.hash])),
     packages: failure === 'unused' ? {} : { [failure === 'version' ? 'fixture@1.0.1' : 'fixture@1.0.0']: {} },
@@ -140,7 +168,7 @@ it.each([false, true])('pnpm applies runtime-only bytes and rejects an inapplica
   writeFileSync(join(project, 'package.json'), JSON.stringify({ private: true, dependencies: { fixture: 'file:./fixture.tgz' } }))
   writeFileSync(join(project, 'npmrc'), '')
   if (invalid) writeFileSync(join(source, 'private.patch'), patch.replace('-original', '-does-not-exist'))
-  const plan = prepareRuntimePatches(project, source, {
+  const plan = prepareRuntimePatches(project, source, 'linux', {
     'fixture@1.0.0': { scope: 'runtime-only', path: 'private.patch', reason: 'Offline install fixture.' },
   }, {})
   const [command, ...args] = pnpmCommand()

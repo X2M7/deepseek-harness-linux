@@ -320,7 +320,7 @@ it('routes embedded input once, follows rebindings, and guards native window clo
 
 it.each([
   ['browser.new', 'KeyT'], ['session.new', 'KeyN'],
-])('forwards Linux %s from embedded frames while leaving main-document input to the DOM', async (id, code) => {
+])('forwards Linux %s from main and embedded frames through native input', async (id, code) => {
   const f = await fixture('linux')
   const initial = await f.call<ShortcutConfigSnapshot>(DESKTOP_IPC.shortcutsGet,
     [{ id, defaults: desktopDefaults({ code, modifiers: ['primary'] }) }])
@@ -329,9 +329,11 @@ it.each([
   const preventDefault = vi.fn()
   f.contents.send.mockClear()
   f.contents.emit('before-input-event', { preventDefault }, input)
-  expect(preventDefault).not.toHaveBeenCalled()
-  expect(f.contents.send).not.toHaveBeenCalled()
+  expect(preventDefault).toHaveBeenCalledOnce()
+  expect(f.contents.send).toHaveBeenCalledExactlyOnceWith(DESKTOP_IPC.shortcutsInput,
+    expect.objectContaining({ kind: 'keyboard', code, revision: initial.revision }))
 
+  preventDefault.mockClear(); f.contents.send.mockClear()
   Object.assign(f.contents, { focusedFrame: { name: 'browser', parent: f.frame } })
   f.contents.emit('before-input-event', { preventDefault }, input)
   expect(preventDefault).toHaveBeenCalledOnce()
@@ -389,7 +391,7 @@ it('refreshes the native menu only when its accelerator or availability changes'
   expect(f.updateMenu).toHaveBeenCalledTimes(3)
 })
 
-it.each(['macos', 'windows'] as const)('prioritizes %s custom editing bindings before both main and embedded frame handlers', async (platform) => {
+it.each(['macos', 'windows', 'linux'] as const)('prioritizes %s custom editing bindings before both main and embedded frame handlers', async (platform) => {
   const f = await fixture(platform)
   const initial = await f.call<ShortcutConfigSnapshot>(DESKTOP_IPC.shortcutsGet,
     [{ id: 'session.new', defaults: desktopDefaults({ code: 'KeyN', modifiers: ['primary'] }) }])
@@ -397,7 +399,7 @@ it.each(['macos', 'windows'] as const)('prioritizes %s custom editing bindings b
     { type: 'set', id: 'session.new', binding: { code: 'KeyC', modifiers: ['primary'] } }, initial.revision)
   expect(saved.status).toBe('saved')
   const input = { modifiers: [], type: 'keyDown', code: 'KeyC', key: 'c', meta: platform === 'macos',
-    control: platform === 'windows', alt: false, shift: false, isAutoRepeat: false, isComposing: false }
+    control: platform !== 'macos', alt: false, shift: false, isAutoRepeat: false, isComposing: false }
   const preventDefault = vi.fn()
   const press = (changes = {}) => f.contents.emit('before-input-event', { preventDefault }, { ...input, ...changes })
   f.contents.send.mockClear()
@@ -429,7 +431,7 @@ it.each(['macos', 'windows'] as const)('prioritizes %s custom editing bindings b
   expect(f.contents.setIgnoreMenuShortcuts).toHaveBeenLastCalledWith(false)
 })
 
-it.each(['macos', 'windows'] as const)('intercepts complete %s chords once and leaves their first key untouched', async (platform) => {
+it.each(['macos', 'windows', 'linux'] as const)('intercepts complete %s chords once and leaves their first key untouched', async (platform) => {
   const f = await fixture(platform)
   const initial = await f.call<ShortcutConfigSnapshot>(DESKTOP_IPC.shortcutsGet,
     [{ id: 'page.close', defaults: desktopDefaults({ code: 'KeyW', modifiers: ['primary'] }) }])
@@ -535,7 +537,7 @@ it('restores shortcut interception after native Edit delivery fails', async () =
   expect(f.contents.sendInputEvent).toHaveBeenCalledOnce()
 })
 
-it.each(['macos', 'windows'] as const)('intercepts %s standalone custom keys and clears held state when preferences change', async (platform) => {
+it.each(['macos', 'windows', 'linux'] as const)('intercepts %s standalone custom keys and clears held state when preferences change', async (platform) => {
   const f = await fixture(platform)
   let snapshot = await f.call<ShortcutConfigSnapshot>(DESKTOP_IPC.shortcutsGet, f.definitions)
   for (const code of ['KeyA', 'F1', 'ArrowLeft', 'Escape', 'Tab', 'Enter']) {
@@ -552,7 +554,7 @@ it.each(['macos', 'windows'] as const)('intercepts %s standalone custom keys and
   }
 })
 
-it.each(['macos', 'windows'] as const)('keeps %s native interception identical for inherited, saved and reset bindings', async (platform) => {
+it.each(['macos', 'windows', 'linux'] as const)('keeps %s native interception identical for inherited, saved and reset bindings', async (platform) => {
   const f = await fixture(platform)
   let snapshot = await f.call<ShortcutConfigSnapshot>(DESKTOP_IPC.shortcutsGet, f.definitions)
   for (const operation of [null,
@@ -567,7 +569,7 @@ it.each(['macos', 'windows'] as const)('keeps %s native interception identical f
       const preventDefault = vi.fn()
       f.contents.send.mockClear()
       f.contents.emit('before-input-event', { preventDefault }, { type: 'keyDown', code: 'KeyB', key: 'b', modifiers: [],
-        control: platform === 'windows', meta: platform === 'macos', alt: false, shift: false, isAutoRepeat: false, isComposing: false })
+        control: platform !== 'macos', meta: platform === 'macos', alt: false, shift: false, isAutoRepeat: false, isComposing: false })
       expect(preventDefault).toHaveBeenCalledOnce()
       expect(f.contents.send).toHaveBeenLastCalledWith(DESKTOP_IPC.shortcutsInput,
         expect.objectContaining({ kind: embedded ? 'iframe' : 'keyboard', code: 'KeyB', revision: snapshot.revision }))
@@ -605,7 +607,7 @@ it('delivers a fresh unbound key release after macOS omitted the previous Comman
   expect(preventDefault).not.toHaveBeenCalled()
 })
 
-it.each(['macos', 'windows'] as const)('releases %s native input when a saved binding overlaps a mounted fixed action', async (platform) => {
+it.each(['macos', 'windows', 'linux'] as const)('releases %s native input when a saved binding overlaps a mounted fixed action', async (platform) => {
   const f = await fixture(platform)
   const initial = await f.call<ShortcutConfigSnapshot>(DESKTOP_IPC.shortcutsGet, f.definitions)
   const saved = await f.call<ShortcutSaveResult>(DESKTOP_IPC.shortcutsEdit,
@@ -621,7 +623,7 @@ it.each(['macos', 'windows'] as const)('releases %s native input when a saved bi
   expect(f.contents.send).not.toHaveBeenCalled()
 })
 
-it.each(['macos', 'windows'] as const)('keeps %s chord presses singular across native interception and renderer key delivery', async (platform) => {
+it.each(['macos', 'windows', 'linux'] as const)('keeps %s chord presses singular across native interception and renderer key delivery', async (platform) => {
   const f = await fixture(platform)
   const initial = await f.call<ShortcutConfigSnapshot>(DESKTOP_IPC.shortcutsGet, f.definitions)
   const saved = await f.call<ShortcutSaveResult>(DESKTOP_IPC.shortcutsEdit,
@@ -663,7 +665,7 @@ it.each(['macos', 'windows'] as const)('keeps %s chord presses singular across n
   expect(rendererReleases.filter(code => code === 'KeyG')).toHaveLength(5)
 })
 
-it.each(['macos', 'windows'] as const)('requires fresh %s chord presses when Electron omits intercepted key releases', async (platform) => {
+it.each(['macos', 'windows', 'linux'] as const)('requires fresh %s chord presses when Electron omits intercepted key releases', async (platform) => {
   const f = await fixture(platform)
   const bindings = [
     { id: 'sidebar.left.toggle', binding: { code: 'KeyJ', secondCode: 'KeyK', modifiers: [] } },
@@ -876,16 +878,13 @@ it.each([
   expect(unboundMenu).toMatchObject({ enabled: true })
   expect(unboundMenu).not.toHaveProperty('accelerator')
 
-  let activeRevision = unbound.snapshot.revision
-  if (platform !== 'linux') {
-    const chorded = await f.call<ShortcutSaveResult>(DESKTOP_IPC.shortcutsEdit,
-      { type: 'set', id: 'settings.open', binding: { code: 'KeyG', secondCode: 'KeyS', modifiers: [] } }, activeRevision)
-    expect(chorded.status).toBe('saved')
-    activeRevision = chorded.snapshot.revision
-    const chordedMenu = f.keyboard.settingsMenuItem('Settings…')
-    expect(chordedMenu).toMatchObject({ enabled: true })
-    expect(chordedMenu).not.toHaveProperty('accelerator')
-  }
+  const chorded = await f.call<ShortcutSaveResult>(DESKTOP_IPC.shortcutsEdit,
+    { type: 'set', id: 'settings.open', binding: { code: 'KeyG', secondCode: 'KeyS', modifiers: [] } }, unbound.snapshot.revision)
+  expect(chorded.status).toBe('saved')
+  const activeRevision = chorded.snapshot.revision
+  const chordedMenu = f.keyboard.settingsMenuItem('Settings…')
+  expect(chordedMenu).toMatchObject({ enabled: true })
+  expect(chordedMenu).not.toHaveProperty('accelerator')
 
   const focusWindow = vi.fn()
   f.window.isFocused.mockReturnValue(false)

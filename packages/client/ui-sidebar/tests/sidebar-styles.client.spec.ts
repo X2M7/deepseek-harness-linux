@@ -122,10 +122,17 @@ describe('SidebarRoot.module.css', () => {
     expect(declarations('.newSessionContent')?.get('justify-content')).toBe('center')
     expect(declarations(":global(html[data-platform='darwin']:not([data-fullscreen])) .root:not(.collapsed) > .topStrip > .toggle")?.get('transform')).toBe('translateX(4px)')
     expect(css).not.toContain(':not(.fading)')
-    expect(declarations(':global([data-windows-titlebar]) .root:not(.collapsed) .newSessionRow')?.get('margin-top')).toBe('6px')
-    expect(declarations(':global([data-windows-titlebar]) .root:not(.collapsed) .newSessionRow')?.has('margin-left')).toBe(false)
+    expect(declarations(':global([data-desktop-titlebar]) .root:not(.collapsed) .newSessionRow')?.get('margin-top')).toBe('6px')
+    expect(declarations(':global([data-desktop-titlebar]) .root:not(.collapsed) .newSessionRow')?.has('margin-left')).toBe(false)
     expect(declarations('.topStrip')?.get('height')).toBe('52px')
     expect(declarations('.root.collapsed')?.get('padding')).toBe('18px 10px 6px')
+  })
+
+  it('places caption actions after Linux window controls when the system puts them on the left', () => {
+    expect(declarations(':global([data-desktop-titlebar]) .toggle')?.get('left'))
+      .toBe('calc(env(titlebar-area-x, 0px) + 12px)')
+    expect(declarations(':global([data-desktop-titlebar]) .collapsed .newSession')?.get('left'))
+      .toBe('calc(env(titlebar-area-x, 0px) + 48px)')
   })
 
   it('fades macOS control colors and the scroll fade between windowed and fullscreen materials', () => {
@@ -182,10 +189,10 @@ describe('SidebarRoot.module.css', () => {
     expect(animated()).toEqual([
       ['newSession'], ['newSession'], ['newSession', 'import', 'tooltip'], ['newSession', 'import', 'tooltip', 'link'], ['customControl'],
     ])
-    document.documentElement.setAttribute('data-windows-titlebar', '')
+    document.documentElement.setAttribute('data-desktop-titlebar', '')
     const [plain, ...layered] = animated()
     expect(layered).toEqual([plain, [...plain!, 'import', 'tooltip'], [...plain!, 'import', 'tooltip', 'link'], ['customControl']])
-    document.documentElement.removeAttribute('data-windows-titlebar')
+    document.documentElement.removeAttribute('data-desktop-titlebar')
     // jsdom has no reduced-motion preference; enable that media block in the same stylesheet cascade.
     document.querySelector('style')!.textContent = sheet.replace('@media (prefers-reduced-motion: reduce)', '@media all')
     expect(animated()).toEqual([[], [], [], [], []])

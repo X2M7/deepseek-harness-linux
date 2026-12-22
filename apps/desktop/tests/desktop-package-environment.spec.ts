@@ -28,7 +28,7 @@ describe('Desktop local packaging configuration', () => {
     expect(() => loadDesktopPackageEnvironment('freebsd', {}, '.')).toThrow('Unsupported Desktop packaging platform: freebsd')
   })
 
-  it.each(['test', 'production'])('loads the Linux %s preset without signing files', async (preset) => {
+  it.each(['test', 'production'])('ignores official Linux %s presets in community packages', async (preset) => {
     await withDirectory(async (directory) => {
       await mkdir(join(directory, 'presets'))
       const settings = preset === 'test' ? RELEASE : { DSH_DESKTOP_APP_ID: RELEASE.DSH_DESKTOP_APP_ID,
@@ -38,7 +38,7 @@ describe('Desktop local packaging configuration', () => {
       const selected = loadDesktopPackageEnvironment('linux', { DSH_PACKAGING_PRESET: preset,
         DSH_PACKAGING_CONFIG_DIR: directory, DSH_DESKTOP_UPDATE_CHANNEL: 'nightly' }, directory)
       validateDesktopPackageEnvironment(selected, { platform: 'linux', arch: 'x64' })
-      expect(selected.DSH_DESKTOP_UPDATE_CHANNEL).toBe('nightly')
+      expect(selected).toEqual({ DSH_DESKTOP_APP_ID: 'net.xumin.deepseek-harness-linux' })
     })
   })
 

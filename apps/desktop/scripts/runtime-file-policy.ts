@@ -5,7 +5,7 @@
  * Unrecognized assets and target runtime binaries are retained. Paths name the copied
  * node_modules tree, including nested package containers.
  * @param path - Path relative to the production node_modules directory.
- * @param target - Platform and architecture of the Electron Node runtime.
+ * @param target - Platform and architecture of the bundled Host runtime.
  * @param officeEngine - Engine selected from the installed kit manifest.
  * @returns Omission reason, or undefined when the entry must be copied.
  */
@@ -23,9 +23,6 @@ export function desktopRuntimeFileExclusion(
   const packageParts = parts.slice(parts.lastIndexOf('node_modules') + 1)
   const nameParts = packageParts[0]?.startsWith('@') ? 2 : 1
   const name = packageParts.slice(0, nameParts).join('/')
-  if (target.platform === 'linux' && target.arch === 'x64' && ['sharp', '@img/sharp-linux-x64', '@img/sharp-libvips-linux-x64'].includes(name)) {
-    return 'replaced by the Linux Electron sharp distribution'
-  }
   const entry = packageParts.slice(nameParts).join('/')
   if (name.startsWith('@deepseek-ai/libreoffice-kit-')) {
     if (name !== `@deepseek-ai/libreoffice-kit-${officeEngine}`) return 'LibreOffice other platform'

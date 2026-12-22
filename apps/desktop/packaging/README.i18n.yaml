@@ -15,23 +15,23 @@
   en: b0f12f6df70ce59e
   zh: ebdce941d926e9f3
 /desktop-packaging/choose-a-build-path:
-  en: a910dcde9b562c3f
-  zh: d61429eebc27446f
+  en: cab34321a12e9c37
+  zh: 1135c800acdf9798
 /desktop-packaging/release-versions:
   en: bd8a3a8dbb8dc607
   zh: 8ab206905804ee93
 /desktop-packaging/configuration-and-local-builds:
-  en: d52bade2ac12516b
-  zh: 655a9ea25ab83515
+  en: ff4171b6c56bd48f
+  zh: 35003708d287d4d6
 /desktop-packaging/linux-runner-vm-operations:
-  en: 7e46eb98e5a1a8a6
-  zh: 5db278b0e061a739
+  en: 6a4225b73d70dd51
+  zh: 88fd1ad32f282dc1
 /desktop-packaging/windows-actions-packaging:
-  en: e8969b7a33e8723d
-  zh: 68c20b6fc3ad5997
+  en: b27987e5f6ced775
+  zh: b6956b0518483fa7
 /desktop-packaging/linux-packaging-vm-recovery:
-  en: bbe78ea4637658da
-  zh: f30d263b000749c5
+  en: 9a9a18d6abdff2a8
+  zh: 7b04dd5aa81095d2
 /desktop-packaging/macos-self-hosted-packaging:
   en: b7c6668f451d2e16
   zh: d3125c2bb6cf8e7b
@@ -51,11 +51,11 @@
   en: b42f103358d0dfd7
   zh: a534164ad9eb00da
 /desktop-packaging/runtime-file-selection-and-installation-checks:
-  en: 268cb7868641cf6e
-  zh: ff9a2abcd0370628
+  en: 3a407a6d930b3736
+  zh: 8efcc9f1b11f2e1f
 /desktop-packaging/desktop-runtime-preparation:
-  en: 71366d3d4e452028
-  zh: b7162dc3efc74b70
+  en: d5f4ef9c02a01b79
+  zh: 2ef9029ea0b9a0ea
 /desktop-packaging/installation-and-release-verification:
   en: 641d23eb85707224
   zh: 361c3732a0421c74

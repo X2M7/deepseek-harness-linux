@@ -186,6 +186,11 @@ it('rejects unsupported archive arguments without emitting upload paths', async 
   await expect(readFile(output)).rejects.toMatchObject({ code: 'ENOENT' })
 })
 
+it('rejects community arm64 packages before reading upstream retention settings', async () => {
+  await expect(retainDesktopCi({ DSH_DESKTOP_TARGET_PLATFORM: 'linux', DSH_DESKTOP_TARGET_ARCH: 'arm64' }))
+    .rejects.toThrow('linux-arm64 has no upstream update feed')
+})
+
 it('retains and plans only the verified nightly AppImage for the selected clean commit', async () => {
   const root = await mkdtemp(join(tmpdir(), 'linux-retain-'))
   roots.push(root)

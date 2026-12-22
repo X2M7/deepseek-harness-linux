@@ -78,11 +78,14 @@ describe('desktop build paths', () => {
   })
 
   it('locates the extracted and assembled Linux executables and resources', () => {
+    const arm = desktopTargetBuildPaths('linux-arm64')
+    expect(desktopTargetPlatform('linux-arm64')).toEqual({ platform: 'linux', arch: 'arm64' })
+    expect(unpackedDesktopPaths(arm.artifacts, 'linux-arm64').resources).toBe(join(arm.artifacts, 'linux-arm64-unpacked', 'resources'))
     const paths = desktopTargetBuildPaths('linux-x64')
     expect(preparedElectronExecutable(paths.electron, 'linux')).toBe(join(paths.electron, 'electron'))
     const unpacked = join(paths.unsignedArtifacts, 'linux-unpacked')
     expect(unpackedDesktopPaths(paths.unsignedArtifacts, 'linux-x64')).toEqual({
-      executable: join(unpacked, 'deepseek-harness'), resources: join(unpacked, 'resources'),
+      executable: join(unpacked, 'deepseek-harness-linux'), resources: join(unpacked, 'resources'),
     })
   })
 
@@ -90,7 +93,7 @@ describe('desktop build paths', () => {
     expect(desktopTargetPlatform('mac-arm64')).toEqual({ platform: 'darwin', arch: 'arm64' })
     expect(desktopTargetPlatform('mac-x64')).toEqual({ platform: 'darwin', arch: 'x64' })
     expect(desktopTargetPlatform('win-x64')).toEqual({ platform: 'win32', arch: 'x64' })
-    expect(() => desktopTargetPlatform('linux-arm64' as 'mac-x64')).toThrow(/unsupported target/u)
+    expect(() => desktopTargetPlatform('linux-ia32' as 'mac-x64')).toThrow(/unsupported target/u)
   })
 
   it('resolves environment overrides and rejects unsupported targets', () => {
@@ -101,6 +104,6 @@ describe('desktop build paths', () => {
     expect(resolveDesktopBuildTarget({}, 'win32', 'x64')).toBe('win-x64')
     expect(resolveDesktopBuildTarget({}, 'linux', 'x64')).toBe('linux-x64')
     expect(desktopTargetPlatform('linux-x64')).toEqual({ platform: 'linux', arch: 'x64' })
-    expect(() => desktopTargetBuildPaths('linux-arm64' as 'mac-x64')).toThrow(/unsupported target/u)
+    expect(() => desktopTargetBuildPaths('linux-ia32' as 'mac-x64')).toThrow(/unsupported target/u)
   })
 })

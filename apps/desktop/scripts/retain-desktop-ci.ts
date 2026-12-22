@@ -13,6 +13,12 @@ import { desktopPublishQualificationError } from '@deepseek-ai/dsh-desktop-publi
 
 export { desktopReleasesRoot } from '@deepseek-ai/dsh-desktop-publisher/desktop-releases-root.ts'
 
+function retentionTarget(env: NodeJS.ProcessEnv) {
+  const target = resolveDesktopBuildTarget(env)
+  if (target === 'linux-arm64') throw new Error('desktop retention: linux-arm64 has no upstream update feed')
+  return target
+}
+
 function required(env: NodeJS.ProcessEnv, name: string): string {
   const value = env[name]
   if (!value) throw new Error(`desktop retention: ${name} is required`)
@@ -25,7 +31,7 @@ function required(env: NodeJS.ProcessEnv, name: string): string {
  * @returns The exact label used by the later GitHub archival job.
  */
 export function resolveDesktopRetentionRunner(env: NodeJS.ProcessEnv): string {
-  const target = resolveDesktopBuildTarget(env)
+  const target = retentionTarget(env)
   const routes = desktopPublishRunnersSchema.parse(JSON.parse(required(env, 'DESKTOP_PUBLISH_RUNNERS')))
   const route = routes[required(env, 'RUNNER_NAME')]
   if (!route || !route.target.includes(target)
@@ -42,12 +48,12 @@ export function resolveDesktopRetentionRunner(env: NodeJS.ProcessEnv): string {
  * @returns Retained directory, including explicitly qualified debugging packages.
  */
 export async function retainDesktopCi(env: NodeJS.ProcessEnv, appRoot = resolve(import.meta.dirname, '..')): Promise<string> {
-  const target = resolveDesktopBuildTarget(env)
+  const target = retentionTarget(env)
   const runnerLabel = resolveDesktopRetentionRunner(env)
   const windows = target === 'win-x64'
   const linux = target === 'linux-x64'
   const { platform } = desktopTargetPlatform(target)
-  const settings = loadDesktopPackageEnvironment(platform, env, appRoot, { unsigned: true })
+  const settings = loadDesktopPackageEnvironment(platform, env, appRoot, { unsigned: true, retention: true })
   const preset = settings.DSH_PACKAGING_PRESET
   if (preset !== 'test' && preset !== 'production') throw new Error('desktop retention: a machine preset is required')
   if (windows && !['signed', 'unsigned'].includes(env.PACKAGE_SIGNING ?? '')) throw new Error('desktop retention: invalid signing selection')

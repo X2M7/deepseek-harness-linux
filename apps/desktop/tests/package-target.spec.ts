@@ -21,7 +21,7 @@ describe('desktop package target', () => {
     })
   })
 
-  it('builds official Ubuntu AppImages by default', () => {
+  it('selects the native Linux package target by default', () => {
     const invocation = parseDesktopPackageInvocation([], 'linux', 'x64')
     expect(invocation.unsigned).toBe(false)
     expect(desktopElectronBuilderArguments(invocation.target, false)).toContain('--linux')
@@ -33,6 +33,8 @@ describe('desktop package target', () => {
   })
 
   it('rejects unsupported targets and hosts before building', () => {
+    expect(resolveDesktopPackageTarget('linux-arm64', 'linux', 'arm64').builderArch).toBe('--arm64')
+    expect(() => resolveDesktopPackageTarget('linux-arm64', 'linux', 'x64')).toThrow(/Linux arm64/u)
     expect(() => resolveDesktopPackageTarget('linux-x64', 'linux', 'arm64')).toThrow(/Linux x64/u)
     expect(() => resolveDesktopPackageTarget('win-x64', 'darwin', 'arm64')).toThrow(/Windows x64/u)
     expect(() => resolveDesktopPackageTarget('mac-arm64', 'darwin', 'x64')).toThrow(/Apple Silicon/u)

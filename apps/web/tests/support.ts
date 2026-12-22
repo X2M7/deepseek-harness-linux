@@ -364,7 +364,7 @@ export function probeFreePort(): Promise<number> {
  */
 export async function revealNavigationDrawer(page: Page, locale: 'en' | 'zh' | 'ja' | 'de'): Promise<void> {
   const drawer = await page.evaluate(() => window.innerWidth < 768
-    && !document.documentElement.hasAttribute('data-windows-titlebar'))
+    && !document.documentElement.hasAttribute('data-desktop-titlebar'))
   await page.waitForFunction(expected => Boolean(document.querySelector('[data-sidebar-drawer]')) === expected, drawer)
   const closed = page.locator('[data-sidebar-drawer][data-sidebar-collapsed]')
   if (await closed.count() === 0) return

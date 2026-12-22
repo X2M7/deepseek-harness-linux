@@ -253,7 +253,7 @@ describe('AppFrame', () => {
   })
 
   it.each([1920, 390])('keeps Windows caption controls mounted at %ipx with a zero-width collapsed column', (width) => {
-    document.documentElement.setAttribute('data-windows-titlebar', '')
+    document.documentElement.setAttribute('data-desktop-titlebar', '')
     try {
       const { frame, instance, sidebarOwner, getByTestId, queryByTestId } = mountFrame()
       if (width < 1024) resize(width)
@@ -266,7 +266,7 @@ describe('AppFrame', () => {
       // shell.leading seat must not mount a duplicate set.
       expect(queryByTestId('shell.leading-content')).toBeNull()
     } finally {
-      document.documentElement.removeAttribute('data-windows-titlebar')
+      document.documentElement.removeAttribute('data-desktop-titlebar')
     }
   })
 

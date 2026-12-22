@@ -42,17 +42,19 @@ function patchHash(bytes: Buffer): string {
  * Every root patch must be classified; shared bytes must match the root lockfile's pnpm 11 hash.
  * @param projectRoot Disposable project containing pnpm-workspace.yaml, outside the repository root itself.
  * @param repositoryRoot Source repository; its files remain read-only.
+ * @param platform Packaging target. Linux inherits exact registry version overrides from the workspace.
  * @param policy Desktop patch decisions, including optional runtime-only files relative to the repository.
  * @param overrides Explicit Desktop dependency constraints; patch versions never generate overrides.
  * @returns Expected patch identities and hashes for lockfile and staged-file verification.
  */
 export function prepareRuntimePatches(
-  projectRoot: string, repositoryRoot: string,
+  projectRoot: string, repositoryRoot: string, platform: NodeJS.Platform,
   policy: Readonly<Record<string, DesktopRuntimePatch>> = DESKTOP_RUNTIME_PATCHES,
   overrides: Readonly<Record<string, string>> = DESKTOP_RUNTIME_DEPENDENCY_OVERRIDES,
 ): PreparedRuntimePatches {
   if (resolve(projectRoot) === resolve(repositoryRoot)) throw new Error('desktop patches: destination must not be the source workspace')
   const source = yaml.load(readFileSync(join(repositoryRoot, 'pnpm-workspace.yaml'), 'utf8')) as {
+    overrides?: Record<string, string>
     patchedDependencies: Record<string, string>
   }
   const sourceLock = yaml.load(readFileSync(join(repositoryRoot, 'pnpm-lock.yaml'), 'utf8')) as {
@@ -82,14 +84,29 @@ export function prepareRuntimePatches(
   }
   const targetPath = join(projectRoot, 'pnpm-workspace.yaml')
   const target = yaml.load(readFileSync(targetPath, 'utf8')) as Record<string, unknown> & { overrides?: Record<string, string> }
-  for (const [name, version] of Object.entries(overrides)) {
-    if (target.overrides?.[name] !== undefined && target.overrides[name] !== version) {
+  const selectedOverrides = new Map(Object.entries(target.overrides ?? {}))
+  const constraints = Object.entries(overrides)
+  if (platform === 'linux') {
+    // The standalone project resolves its own lock. Workspace links cannot resolve here and must use packed tarballs.
+    for (const [selector, version] of Object.entries(source.overrides ?? {})) {
+      if (typeof version !== 'string' || valid(version) !== version) continue
+      for (const name of Object.keys(target.overrides ?? {})) {
+        if (selector.startsWith(`${name}@`) || selector.endsWith(`>${name}`) || selector.includes(`>${name}@`)) {
+          throw new Error(`desktop patches: conflicting dependency override for ${selector}`)
+        }
+      }
+      constraints.push([selector, version])
+    }
+  }
+  for (const [name, version] of constraints) {
+    if (selectedOverrides.has(name) && selectedOverrides.get(name) !== version) {
       throw new Error(`desktop patches: conflicting dependency override for ${name}`)
     }
+    selectedOverrides.set(name, version)
   }
   mkdirSync(join(projectRoot, 'patches'), { recursive: true })
   for (const entry of selected) writeFileSync(join(projectRoot, entry.path), entry.bytes)
-  writeFileSync(targetPath, yaml.dump({ ...target, overrides: { ...target.overrides, ...overrides },
+  writeFileSync(targetPath, yaml.dump({ ...target, overrides: Object.fromEntries(selectedOverrides),
     patchedDependencies: Object.fromEntries(selected.map(entry => [entry.spec, entry.path])), allowUnusedPatches: false }))
   const selectedNames = new Set(selected.map(entry => entry.name))
   return { patches: selected.map(({ bytes: _bytes, ...entry }) => entry),
