@@ -1,0 +1,6 @@
+FROM rust:bookworm@sha256:ee8a3230f0354f37138a93947f3e75893448215e160623e125340aa2da114b1d
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    libwebkit2gtk-4.1-0 libgtk-3-0 libnotify4 libnss3 libxss1 libxtst6 xdg-utils \
+    libatspi2.0-0 libuuid1 libsecret-1-0 xvfb xauth dbus-x11 python3 \
+    at-spi2-core python3-pyatspi libatk-adaptor openbox wmctrl && rm -rf /var/lib/apt/lists/*
+RUN useradd --create-home --shell /bin/sh tester

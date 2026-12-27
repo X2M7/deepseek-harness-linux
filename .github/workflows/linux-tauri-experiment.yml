@@ -1,0 +1,66 @@
+name: Linux Tauri experiment
+
+on:
+  pull_request:
+    paths:
+      - 'apps/desktop-tauri/**'
+      - '.github/workflows/linux-tauri-experiment.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  native-test:
+    strategy:
+      fail-fast: false
+      matrix:
+        architecture: [amd64, arm64]
+    runs-on: ${{ matrix.architecture == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
+    timeout-minutes: 40
+    env:
+      ARCH: ${{ matrix.architecture }}
+      DSH_TELEMETRY_DISABLED: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Build and test the native carrier
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/lite/binary" "$RUNNER_TEMP/lite/baseline" "$RUNNER_TEMP/lite/packages"
+          docker buildx build --platform "linux/$ARCH" --output "type=local,dest=$RUNNER_TEMP/lite/binary" apps/desktop-tauri
+      - name: Obtain the pinned baseline runtime and create a separate experiment package
+        run: |
+          set -euo pipefail
+          baseline="deepseek-harness-0.3.0-rc.4-1-linux-$ARCH.deb"
+          package="deepseek-harness-lite-experiment-0.3.0-rc.4-1-$ARCH.deb"
+          curl --fail --location --retry 2 -o "$RUNNER_TEMP/lite/baseline/$baseline" "https://github.com/X2M7/deepseek-harness-linux/releases/download/linux-v0.3.0-rc.4-1/$baseline"
+          docker run --rm --platform "linux/$ARCH" \
+            -v "$GITHUB_WORKSPACE:/repo:ro" -v "$RUNNER_TEMP/lite:/devwork" \
+            rust:bookworm@sha256:ee8a3230f0354f37138a93947f3e75893448215e160623e125340aa2da114b1d \
+            /repo/apps/desktop-tauri/scripts/pack-lite-deb.sh "/devwork/baseline/$baseline" \
+            /devwork/binary/dsh-desktop-tauri "/devwork/packages/$package"
+          (cd "$RUNNER_TEMP/lite/packages" && sha256sum "$package" > SHA256SUMS && sha256sum -c SHA256SUMS)
+      - name: Validate installation and private WebKitGTK window
+        run: |
+          set -euo pipefail
+          docker buildx build --platform "linux/$ARCH" --load -f apps/desktop-tauri/Dockerfile.smoke -t dsh-tauri-smoke:local apps/desktop-tauri
+          docker run --rm --platform "linux/$ARCH" \
+            -e ARCH="$ARCH" -e DSH_TELEMETRY_DISABLED=1 \
+            -v "$GITHUB_WORKSPACE/apps/desktop-tauri/scripts:/tests:ro" \
+            -v "$RUNNER_TEMP/lite:/devwork:ro" dsh-tauri-smoke:local sh -c '
+              set -e
+              baseline="/devwork/baseline/deepseek-harness-0.3.0-rc.4-1-linux-$ARCH.deb"
+              package="/devwork/packages/deepseek-harness-lite-experiment-0.3.0-rc.4-1-$ARCH.deb"
+              python3 /tests/verify-coinstall.py "$baseline" "$package"
+              dpkg -i "$package"
+              runuser -u tester -- python3 /tests/smoke-runtime.py
+              runuser -u tester -- xvfb-run -a dbus-run-session -- sh -c "openbox >/dev/null 2>&1 & python3 /tests/smoke-webview.py"
+            '
+      - name: Upload test artifacts only
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: deepseek-harness-lite-experiment-${{ matrix.architecture }}
+          path: ${{ runner.temp }}/lite/packages/
+          if-no-files-found: error
