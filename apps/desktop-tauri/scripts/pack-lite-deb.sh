@@ -67,7 +67,7 @@ cp "$(dirname "$0")/../../../THIRD_PARTY_NOTICES.md" "$root/usr/share/doc/deepse
 size=$(du -sk "$root" | cut -f1)
 cat > "$root/DEBIAN/control" <<CONTROL
 Package: deepseek-harness-lite-experiment
-Version: 0.3.0~rc.4-1+lite.exp1
+Version: 0.3.0~rc.4-1+lite.exp2
 Architecture: $arch
 Maintainer: Xumin Liang
 Installed-Size: $size

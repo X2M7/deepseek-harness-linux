@@ -46,7 +46,7 @@ jobs:
         run: |
           set -euo pipefail
           docker buildx build --platform "linux/$ARCH" --load -f apps/desktop-tauri/Dockerfile.smoke -t dsh-tauri-smoke:local apps/desktop-tauri
-          docker run --rm --platform "linux/$ARCH" \
+          docker run --rm --platform "linux/$ARCH" --network none --shm-size=512m \
             -e ARCH="$ARCH" -e DSH_TELEMETRY_DISABLED=1 \
             -v "$GITHUB_WORKSPACE/apps/desktop-tauri/scripts:/tests:ro" \
             -v "$RUNNER_TEMP/lite:/devwork:ro" dsh-tauri-smoke:local sh -c '
@@ -56,8 +56,9 @@ jobs:
               python3 /tests/verify-coinstall.py "$baseline" "$package"
               dpkg -i "$package"
               runuser -u tester -- python3 /tests/smoke-runtime.py
-              runuser -u tester -- xvfb-run -a dbus-run-session -- sh -c "openbox >/dev/null 2>&1 & python3 /tests/smoke-webview.py"
-            '
+              runuser -u tester -- xvfb-run -a dbus-run-session -- sh -c "openbox >/dev/null 2>&1 & python3 /tests/smoke-webview.py && python3 /tests/benchmark-memory.py"
+              runuser -u tester -- python3 /tests/benchmark-host-workload.py
+            ' | tee "$RUNNER_TEMP/lite/packages/memory-benchmark-$ARCH.log"
       - name: Upload test artifacts only
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:

@@ -15,6 +15,14 @@ cargo run --release --manifest-path apps/desktop-tauri/Cargo.toml
 
 The owner process captures the fresh login URL from the child stdout, never logs it, and opens an isolated WebView restricted to the authenticated Host's exact loopback origin. No custom Tauri privileged IPC commands or remote capabilities are exposed. Popups are denied. The child uses an experimental application-data directory and the Web profile's normal authentication; it never loads the existing ~/.dsh by default. The app stops the owned child on normal exit or startup failure. A five-second SIGTERM grace period is followed by termination; forced quit and crash recovery need further work.
 
+## Memory profile
+
+The desktop launcher defaults to the compact Node Host strategy in exp2: `--optimize-for-size --max-semi-space-size=4`. The latter reduces the young-generation sizing target, not the maximum old-generation heap. Flags are passed only to the owned Host's Node invocation; there is no inherited `NODE_OPTIONS`, application memory kill threshold, renderer policy change, or plugin removal. Garbage collection can become more frequent during allocation-heavy tasks.
+
+For an A/B comparison or to recover the original V8 policy, launch `DSH_LITE_MEMORY_PROFILE=default deepseek-harness-lite-experiment`. The explicit `compact` value is equivalent to an unset variable. Unsupported values report a startup error. The standalone CLI, Electron application and existing user data are unchanged.
+
+The offline benchmark scripts measure whole desktop process-tree PSS after the real workspace mounts, and a separate keyless SDK Host workload through local synthetic streamed responses. Run both in a disposable Linux environment with `--network none`. The GUI benchmark interleaves three fresh launches per memory profile. The SDK workload tests eight turns per run by default; for a larger workload set `DSH_LITE_BENCH_TURNS=16 DSH_LITE_BENCH_RESPONSE_REPEATS=512`. See [memory verification](MEMORY-VERIFICATION.md) for measured results and scope.
+
 ## Validation before replacement
 
 This is a migration prototype, not a drop-in replacement or a release. Keep the existing Electron packages. Before production migration, implement and test native account/platform views with credential isolation, secure desktop authentication parity, dialogs/file drag, clipboard, tray and single instance, microphone, explicit task-aware shutdown, crash and child cleanup, plugins, native runtime/CLI/sandbox packaging, preserved data/profile migrations and update policy. WebKit compatibility, including streams, terminal, file workflows, and both amd64/arm64 Linux, must be demonstrated. Publish nothing until then.

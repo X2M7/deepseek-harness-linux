@@ -49,6 +49,30 @@ pub fn same_origin(target: &Url, origin: &Url) -> bool {
         && target.password().is_none()
 }
 
+/// Explicit, reversible heap tuning for the owned Node Host. Neither profile caps old space.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum MemoryProfile {
+    Compact,
+    Default,
+}
+
+impl MemoryProfile {
+    pub fn parse(value: Option<&str>) -> Result<Self, &'static str> {
+        match value {
+            None | Some("compact") => Ok(Self::Compact),
+            Some("default") => Ok(Self::Default),
+            Some(_) => Err("DSH_LITE_MEMORY_PROFILE must be compact or default."),
+        }
+    }
+
+    fn node_args(self) -> &'static [&'static str] {
+        match self {
+            Self::Compact => &["--optimize-for-size", "--max-semi-space-size=4"],
+            Self::Default => &[],
+        }
+    }
+}
+
 pub struct OwnedHost {
     child: Child,
     _home_lock: File,
@@ -62,6 +86,7 @@ impl OwnedHost {
         cli: &Path,
         home: &Path,
         timeout: Duration,
+        memory: MemoryProfile,
     ) -> Result<(Self, Url), String> {
         if !node.is_absolute() || !cli.is_absolute() || !home.is_absolute() {
             return Err("Runtime and experimental home paths must be absolute.".into());
@@ -100,6 +125,7 @@ impl OwnedHost {
         ))
         .map_err(|_| "Cannot construct a private Node runtime PATH.")?;
         let child = Command::new(node)
+            .args(memory.node_args())
             .arg(cli)
             .args([
                 "--profile",
@@ -199,6 +225,46 @@ mod tests {
     }
 
     #[test]
+    fn memory_profile_defaults_to_compact_and_can_be_reverted() {
+        assert_eq!(MemoryProfile::parse(None), Ok(MemoryProfile::Compact));
+        assert_eq!(
+            MemoryProfile::parse(Some("compact")),
+            Ok(MemoryProfile::Compact)
+        );
+        assert_eq!(
+            MemoryProfile::parse(Some("default")),
+            Ok(MemoryProfile::Default)
+        );
+        assert!(MemoryProfile::parse(Some("invalid")).is_err());
+        assert_eq!(
+            MemoryProfile::Compact.node_args(),
+            &["--optimize-for-size", "--max-semi-space-size=4"]
+        );
+        assert!(MemoryProfile::Default.node_args().is_empty());
+    }
+
+    #[test]
+    fn compact_options_precede_the_cli_without_setting_node_options() {
+        let directory = tempfile::tempdir().unwrap();
+        let home = directory.path().join("home");
+        let node = directory.path().join("node");
+        let cli = directory.path().join("fixture.sh");
+        std::fs::write(&node, "#!/bin/sh\ntest \"$1\" = --optimize-for-size && test \"$2\" = --max-semi-space-size=4 || exit 12\nshift 2\nexec /bin/sh \"$@\"\n").unwrap();
+        std::fs::set_permissions(&node, std::fs::Permissions::from_mode(0o700)).unwrap();
+        std::fs::write(&cli, format!("test \"$1\" = --profile && test \"$2\" = web && test -z \"${{NODE_OPTIONS+x}}\" || exit 13\nprintf '%s\\n' 'dsh web: http://127.0.0.1:12345/?token={TOKEN}'\nexec /bin/sleep 120\n")).unwrap();
+        let (mut host, _) = OwnedHost::launch(
+            &node,
+            &cli,
+            &home,
+            Duration::from_secs(3),
+            MemoryProfile::Compact,
+        )
+        .unwrap();
+        host.stop();
+        assert!(host.child.try_wait().unwrap().is_some());
+    }
+
+    #[test]
     fn accepts_only_the_owned_bootstrap_shape() {
         assert!(launch_url(&line("http://127.0.0.1:12345")).is_some());
         for origin in [
@@ -228,17 +294,34 @@ mod tests {
                 "test \"$1\" = --profile && test \"$2\" = web && test \"$DSH_HOME\" -ef . || exit 12\nprintf '%s\\n' 'dsh web: http://127.0.0.1:12345/?token={TOKEN}'\nexec /bin/sleep 120\n"
             ),
         ).unwrap();
-        let (mut host, url) =
-            OwnedHost::launch(Path::new("/bin/sh"), &cli, &home, Duration::from_secs(3)).unwrap();
+        let (mut host, url) = OwnedHost::launch(
+            Path::new("/bin/sh"),
+            &cli,
+            &home,
+            Duration::from_secs(3),
+            MemoryProfile::Default,
+        )
+        .unwrap();
         assert_eq!(url.port(), Some(12345));
-        assert!(
-            OwnedHost::launch(Path::new("/bin/sh"), &cli, &home, Duration::from_secs(3)).is_err()
-        );
+        assert!(OwnedHost::launch(
+            Path::new("/bin/sh"),
+            &cli,
+            &home,
+            Duration::from_secs(3),
+            MemoryProfile::Default
+        )
+        .is_err());
         host.stop();
         assert!(host.child.try_wait().unwrap().is_some());
         drop(host);
-        let (mut restarted, _) =
-            OwnedHost::launch(Path::new("/bin/sh"), &cli, &home, Duration::from_secs(3)).unwrap();
+        let (mut restarted, _) = OwnedHost::launch(
+            Path::new("/bin/sh"),
+            &cli,
+            &home,
+            Duration::from_secs(3),
+            MemoryProfile::Default,
+        )
+        .unwrap();
         restarted.stop();
         assert!(restarted.child.try_wait().unwrap().is_some());
     }
@@ -253,10 +336,14 @@ mod tests {
             "printf '%s\\n' 'dsh web: http://127.0.0.1:12345/'\nexec /bin/sleep 120\n",
         )
         .unwrap();
-        assert!(
-            OwnedHost::launch(Path::new("/bin/sh"), &cli, &home, Duration::from_millis(50))
-                .is_err()
-        );
+        assert!(OwnedHost::launch(
+            Path::new("/bin/sh"),
+            &cli,
+            &home,
+            Duration::from_millis(50),
+            MemoryProfile::Default
+        )
+        .is_err());
     }
 
     #[test]

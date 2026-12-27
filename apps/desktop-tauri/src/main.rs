@@ -1,6 +1,6 @@
 mod host;
 
-use host::{same_origin, OwnedHost};
+use host::{same_origin, MemoryProfile, OwnedHost};
 use std::{path::PathBuf, sync::Mutex, time::Duration};
 use tauri::{Manager, WebviewUrl, WebviewWindowBuilder};
 
@@ -19,11 +19,21 @@ fn runtime_path(name: &str) -> Result<PathBuf, std::io::Error> {
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let node = runtime_path("DSH_TAURI_NODE")?;
     let cli = runtime_path("DSH_TAURI_CLI")?;
+    let value = std::env::var("DSH_LITE_MEMORY_PROFILE");
+    let memory = match value {
+        Ok(value) => MemoryProfile::parse(Some(&value)),
+        Err(std::env::VarError::NotPresent) => MemoryProfile::parse(None),
+        Err(std::env::VarError::NotUnicode(_)) => {
+            Err("DSH_LITE_MEMORY_PROFILE must be compact or default.")
+        }
+    }
+    .map_err(std::io::Error::other)?;
     let app = tauri::Builder::default()
         .setup(move |app| {
             let home = app.path().app_data_dir()?.join("harness");
-            let (host, login_url) = OwnedHost::launch(&node, &cli, &home, Duration::from_secs(90))
-                .map_err(std::io::Error::other)?;
+            let (host, login_url) =
+                OwnedHost::launch(&node, &cli, &home, Duration::from_secs(90), memory)
+                    .map_err(std::io::Error::other)?;
             app.manage(Mutex::new(host));
             let origin = login_url.clone();
             WebviewWindowBuilder::new(app, "main", WebviewUrl::External(login_url))
