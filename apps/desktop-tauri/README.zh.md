@@ -27,7 +27,7 @@ cargo run --release --manifest-path apps/desktop-tauri/Cargo.toml
 
 如需 A/B 对照或恢复原 V8 策略，使用 `DSH_LITE_MEMORY_PROFILE=default deepseek-harness-lite` 启动。显式设置 `compact` 与不设变量等效。不支持的值会报告启动错误。独立 CLI、Electron 应用和已有用户数据不变。
 
-离线基准脚本在真实工作区挂载后测量整个桌面进程树的 PSS，并通过本地合成流式响应测量独立 SDK Host 负载。两者均在带 `--network none` 的一次性 Linux 环境运行。GUI 基准对每种内存策略交错进行三次全新启动。SDK 默认测试每次八轮会话；规模更大时设置 `DSH_LITE_BENCH_TURNS=16 DSH_LITE_BENCH_RESPONSE_REPEATS=512`。测量结果与范围见 [内存验收报告](MEMORY-VERIFICATION.md)。
+离线基准脚本在真实工作区挂载后测量整个桌面进程树的 PSS，并通过本地合成流式响应测量独立 SDK Host 负载。两者均在带 `--network none` 的一次性 Linux 环境运行。GUI 基准对每种内存策略交错进行三次全新启动。SDK 默认测试每次八轮会话；规模更大时设置 `DSH_LITE_BENCH_TURNS=16 DSH_LITE_BENCH_RESPONSE_REPEATS=512`。上一版发布基线见 [0.3.0-rc.4-2 原生测试报告](https://github.com/X2M7/deepseek-harness-linux/releases/tag/linux-lite-v0.3.0-rc.4-2)，早期 Mac 虚拟机实验见 [exp2 内存验收报告](MEMORY-VERIFICATION.md)。新版发行附有本版原生数据。
 
 <a id="developer-preview-limitations"></a>
 
@@ -49,15 +49,16 @@ docker buildx build --platform linux/arm64 --output type=local,dest=/tmp/dsh-lit
 docker buildx build --platform linux/arm64 -f Dockerfile.cross-amd64 --output type=local,dest=/tmp/dsh-lite-amd64 .
 ```
 
-本地打包脚本只使用本仓库历史发行版中验证过的 0.3.0~rc.4-1 Debian 运行时资源。不复用 Electron 二进制、app.asar、安装钩子或保留的桌面配置。创建独立 Lite 安装包前检查原包 SHA-256、CPU 架构及版本。在 Linux 环境执行：
+0.4.0-rc.1 运行时直接使用精确版本的上游 npm CLI、锁定的原生依赖及上游提交 a27af8b2726eccfcbdbffc1c79b5100248bb81bc 的 primary-runtime 构建器。不使用 Electron 安装包作为构建输入，并校验解释器和 wheel 的 SHA-256、CLI 版本及 CPU 架构。详情见 [运行时来源](upstream-runtime/ORIGIN.txt)。在原生 Linux 架构环境执行：
 
 ```sh
-scripts/pack-lite-deb.sh /absolute/baseline.deb /absolute/dsh-desktop-tauri /absolute/lite.deb
+docker buildx build --output type=local,dest=/tmp/dsh-lite-runtime -f Dockerfile.runtime .
+scripts/pack-lite-deb.sh /tmp/dsh-lite-runtime/resources /absolute/dsh-desktop-tauri /absolute/lite.deb
 python3 scripts/verify-coinstall.py /absolute/baseline.deb /absolute/lite.deb
 ```
 
-安装时，从本仓库 Releases 下载对应 Debian 文件和 SHA256SUMS，校验后执行 `sudo apt install ./deepseek-harness-linux-lite-0.3.0-rc.4-2-$(dpkg --print-architecture).deb`。启动命令为 `deepseek-harness-lite`，内置 CLI 命令为 `dsh-lite`。保留旧 Lite 实验包标识和命令别名，使 exp2 用户不需移动 Lite 配置即可升级。备份数据后可手动卸载历史 Electron 包，Lite 安装不会删除它或导入其配置。在一次性 Linux 测试系统中进行安装验证。使用 scripts/smoke-runtime.py 验证认证隔离和独立 CLI，并在带 D-Bus 会话、辅助功能服务及 Openbox 的虚拟 X11 显示环境中使用 scripts/smoke-webview.py 验证真实隔离 WebKitGTK 界面。后者只关闭已知非约束性的预览提示及可选登录提示，不使用 API 密钥或账户。WebDriver 无法驱动当前临时 Wry 环境，不应只为使测试通过而关闭隐私浏览或 WebKit 沙箱。
+安装时，从本仓库 Releases 下载对应 Debian 文件和 SHA256SUMS，校验后执行 `sudo apt install ./deepseek-harness-linux-lite-0.4.0-rc.1-1-$(dpkg --print-architecture).deb`。启动命令为 `deepseek-harness-lite`，内置 CLI 命令为 `dsh-lite`。保留旧 Lite 实验包标识和命令别名，使已有 Lite 用户不需移动 Lite 配置即可升级。备份数据后可手动卸载历史 Electron 包，Lite 安装不会删除它或导入其配置。在一次性 Linux 测试系统中进行安装验证。使用 scripts/smoke-runtime.py 验证认证隔离和独立 CLI，并在带 D-Bus 会话、辅助功能服务及 Openbox 的虚拟 X11 显示环境中使用 scripts/smoke-webview.py 验证真实隔离 WebKitGTK 界面。后者只关闭已知非约束性的预览提示及可选登录提示，不使用 API 密钥或账户。WebDriver 无法驱动当前临时 Wry 环境，不应只为使测试通过而关闭隐私浏览或 WebKit 沙箱。
 
-Linux 发布流程在原生运行机上构建并验证两种 Debian 架构后才进行发布。运行时仍固定为经过校验的历史资源，后续版本必须明确更新源码和运行时固定版本。本预览保留 Web 模式，不声称原生桌面凭据或功能等价。
+Linux 发布流程在原生运行机上构建并验证两种 Debian 架构后才进行发布。流程验证上一版 Lite 的覆盖升级与 Electron 路径互不冲突。后续版本必须明确更新上游 CLI、运行时源码及依赖锁，重新测试并发布新标签。历史 Electron 包仅用于并存验证。本预览保留 Web 模式，不声称原生桌面凭据或功能等价。
 
 测量的安装包大小、测试范围及剩余完整功能验收见 [历史 exp1 验证](VERIFICATION.md) 和 [exp2 内存测量](MEMORY-VERIFICATION.md)。AMD64 仿真测试使用 Mesa softpipe 规避 LLVM 渲染器崩溃；这是测试环境的适配，不是应用设置或原生 amd64 功能等价的证据。

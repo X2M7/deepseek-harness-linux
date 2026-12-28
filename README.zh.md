@@ -4,7 +4,7 @@
 
 DeepSeek Harness for Linux 是 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) 的独立社区桌面发行版。上游项目是由 [DeepSeek AI](https://deepseek.com) 开发的开源智能体框架（`dsh`）。
 
-Linux 发行版现采用 **DeepSeek Harness Linux Lite**，使用 Tauri 与系统 WebKitGTK 替代 Electron。请从 [GitHub Releases](https://github.com/X2M7/deepseek-harness-linux/releases) 下载适用于 `amd64` 或 `arm64` 的 Debian 安装包和 `SHA256SUMS`。[Lite 指南](apps/desktop-tauri/README.zh.md)介绍校验、安装、手动更新与开发者预览版的限制。原 Electron 发行版作为历史回退保留，新的 Linux 发行版采用 Lite。Linux 版问题请提交至[本仓库](https://github.com/X2M7/deepseek-harness-linux/issues)。
+Linux 发行版现采用 **DeepSeek Harness Linux Lite**，使用 Tauri 与系统 WebKitGTK 替代 Electron。请从 [GitHub Releases](https://github.com/X2M7/deepseek-harness-linux/releases) 下载适用于 `amd64` 或 `arm64` 的 Debian 安装包和 `SHA256SUMS`。[Lite 指南](apps/desktop-tauri/README.zh.md)介绍校验、安装、手动更新与开发者预览版的限制。原 Electron 发行版作为历史回退保留，新的 Linux 发行版采用 Lite。Linux 版问题请提交至[本仓库](https://github.com/X2M7/deepseek-harness-linux/issues)。 当前构建目标为上游 dsh 0.4.0-rc.1，直接使用精确发布的 CLI 和锁定的 primary-runtime 源码；本仓库较早的单体仓库快照保留作参考。
 
 它构建于**一切皆插件**的架构之上，由 [Cordis](https://github.com/cordiverse/cordis) 驱动，其设计参见论文 [_A Programming Paradigm for Spatiotemporal Composability_](https://arxiv.org/abs/2608.25512)。
 

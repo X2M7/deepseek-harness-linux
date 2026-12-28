@@ -1,0 +1,22 @@
+{
+  "name": "dsh-lite-runtime-build",
+  "version": "0.4.0-rc.1",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@deepseek-ai/dsh": "0.4.0-rc.1"
+  },
+  "devDependencies": {
+    "extract-zip": "2.0.1",
+    "papaparse": "5.5.3",
+    "pnpm": "11.29.1",
+    "tar": "8.2.3"
+  },
+  "overrides": {
+    "@modelcontextprotocol/client": "2.3.0",
+    "@modelcontextprotocol/server": "2.3.0",
+    "@modelcontextprotocol/core": "2.3.0",
+    "fflate": "0.8.3",
+    "tar": "8.2.3"
+  }
+}

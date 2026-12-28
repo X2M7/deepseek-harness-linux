@@ -11,6 +11,9 @@ import time
 from urllib.parse import urlparse
 
 CLI = "/usr/bin/dsh-lite"
+RESOURCES = Path("/opt/deepseek-harness-lite-experiment/resources")
+NODE = RESOURCES / "runtime/primary-runtime/dependencies/node/bin/node"
+ENTRY = RESOURCES / "dsh/node_modules/@deepseek-ai/dsh/lib/bin.js"
 
 
 def probe(env, previous_cookie=None):
@@ -72,9 +75,19 @@ with tempfile.TemporaryDirectory(prefix="dsh-lite-smoke-") as home:
     for key in ("DEEPSEEK_API_KEY", "NODE_OPTIONS", "NODE_PATH", "DSH_HOME"):
         env.pop(key, None)
     version = subprocess.check_output([CLI, "--version"], env=env, cwd=home, text=True).strip()
-    assert version == "0.3.0-rc.4", version
+    assert version == "0.4.0-rc.1", version
+    subprocess.run([str(NODE), "-e", r"""
+const {createRequire} = require("node:module");
+const r = createRequire(process.argv[1]);
+const k = r("koffi");
+if (!k.version) process.exit(1);
+const t = r("node-pty").spawn("/bin/sh", ["-c", "printf LITE_PTY_OK"], {name:"xterm",cols:80,rows:24});
+let data = "";
+t.onData(chunk => data += chunk);
+t.onExit(({exitCode}) => {if (exitCode !== 0 || !data.includes("LITE_PTY_OK")) process.exitCode=1; else console.log("PASS: installed native PTY and koffi")});
+""", str(ENTRY)], env=env, cwd=home, check=True, timeout=30)
     first_token, first_cookie = probe(env)
     second_token, _ = probe(env, first_cookie)
     assert first_token != second_token
     assert not (Path(home) / ".dsh").exists()
-    print("PASS: pinned CLI 0.3.0-rc.4; 401/303/200; new token and old cookie rejected; both Host exits 0; isolated home")
+    print("PASS: pinned CLI 0.4.0-rc.1; 401/303/200; new token and old cookie rejected; both Host exits 0; isolated home")

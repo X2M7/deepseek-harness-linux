@@ -1,0 +1,7 @@
+# Only the pinned upstream CLI and primary-runtime, never the Electron shell.
+FROM rust:bookworm@sha256:ee8a3230f0354f37138a93947f3e75893448215e160623e125340aa2da114b1d AS build
+COPY upstream-runtime /source
+COPY scripts/prepare-lite-runtime.sh /prepare-lite-runtime.sh
+RUN /prepare-lite-runtime.sh /source /out/resources
+FROM scratch AS artifact
+COPY --from=build /out/ /
