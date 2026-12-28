@@ -52,8 +52,11 @@ jobs:
   # keyless black-box, and trusted real-API path. Linux and Windows x64 block
   # pull requests; Linux ARM64 and both macOS architectures run in
   # ci-master.yml.
+  # The reusable release-shaped matrix is itself restricted to the upstream
+  # repository. Keep the fork's keyless SDK check, but do not invoke an
+  # upstream-only builder just to have all its jobs skipped.
   python-runtime:
-    if: github.event_name == 'pull_request'
+    if: github.event_name == 'pull_request' && github.repository == 'deepseek-ai/deepseek-harness'
     needs: python-sdk
     name: python runtime / release-shaped matrix
     uses: ./.github/workflows/build-exe-for-python-sdk.yml
@@ -78,10 +81,17 @@ jobs:
     needs: [python-sdk, python-runtime]
     if: ${{ !cancelled() && github.event_name == 'pull_request' }}
     steps:
-      - name: Fail if any needed job did not succeed
-        if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') || contains(needs.*.result, 'skipped')
+      - name: Fail if an applicable Python job did not succeed
+        if: >-
+          needs.python-sdk.result != 'success' ||
+          (github.repository == 'deepseek-ai/deepseek-harness' && needs.python-runtime.result != 'success') ||
+          (github.repository != 'deepseek-ai/deepseek-harness' && needs.python-runtime.result != 'skipped')
         run: |
           echo "::error::Needed job results: ${{ join(needs.*.result, ', ') }}"
           exit 1
-      - name: Python checks passed
+      - name: Python checks passed upstream
+        if: github.repository == 'deepseek-ai/deepseek-harness'
         run: echo "All needed jobs succeeded (${{ join(needs.*.result, ', ') }})"
+      - name: Python checks passed in the community fork
+        if: github.repository != 'deepseek-ai/deepseek-harness'
+        run: echo "Keyless SDK passed; upstream-only release-shaped matrix was not run."
