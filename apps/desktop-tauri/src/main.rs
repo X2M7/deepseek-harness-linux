@@ -37,7 +37,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             app.manage(Mutex::new(host));
             let origin = login_url.clone();
             WebviewWindowBuilder::new(app, "main", WebviewUrl::External(login_url))
-                .title("DeepSeek Harness Lite (Experiment)")
+                .title("DeepSeek Harness Linux Lite (Preview)")
                 .inner_size(1180.0, 800.0)
                 .incognito(true)
                 .on_navigation(move |target| same_origin(target, &origin))

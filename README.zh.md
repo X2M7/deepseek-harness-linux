@@ -4,7 +4,7 @@
 
 DeepSeek Harness for Linux 是 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) 的独立社区桌面发行版。上游项目是由 [DeepSeek AI](https://deepseek.com) 开发的开源智能体框架（`dsh`）。
 
-请从 [GitHub Releases](https://github.com/X2M7/deepseek-harness-linux/releases) 下载适用于 `amd64` 或 `arm64` 的 Debian 安装包和 `SHA256SUMS`。[Linux 桌面指南](apps/desktop/README.zh.md#linux-desktop)介绍校验、安装、手动更新和本地构建方法。Linux 版问题请提交至[本仓库](https://github.com/X2M7/deepseek-harness-linux/issues)。
+Linux 发行版现采用 **DeepSeek Harness Linux Lite**，使用 Tauri 与系统 WebKitGTK 替代 Electron。请从 [GitHub Releases](https://github.com/X2M7/deepseek-harness-linux/releases) 下载适用于 `amd64` 或 `arm64` 的 Debian 安装包和 `SHA256SUMS`。[Lite 指南](apps/desktop-tauri/README.zh.md)介绍校验、安装、手动更新与开发者预览版的限制。原 Electron 发行版作为历史回退保留，新的 Linux 发行版采用 Lite。Linux 版问题请提交至[本仓库](https://github.com/X2M7/deepseek-harness-linux/issues)。
 
 它构建于**一切皆插件**的架构之上，由 [Cordis](https://github.com/cordiverse/cordis) 驱动，其设计参见论文 [_A Programming Paradigm for Spatiotemporal Composability_](https://arxiv.org/abs/2608.25512)。
 
@@ -34,17 +34,16 @@ npx @deepseek-ai/dsh web
 
 ### 从源码运行
 
-如需从本仓库启动 Linux 桌面应用，请先完成 [Linux 桌面指南](apps/desktop/README.zh.md#linux-desktop)中的环境准备：
+如需从本仓库启动 Lite 桌面，请先按照 [Lite 指南](apps/desktop-tauri/README.zh.md)准备环境及运行时路径：
 
 ```sh
 git clone https://github.com/X2M7/deepseek-harness-linux.git
 cd deepseek-harness-linux
-pnpm install --frozen-lockfile
-pnpm --dir apps/desktop exec install-electron
-pnpm run dev:desktop
+cargo test --manifest-path apps/desktop-tauri/Cargo.toml
+cargo run --release --manifest-path apps/desktop-tauri/Cargo.toml
 ```
 
-`pnpm run dev:desktop` 会先构建再启动应用。桌面指南同时说明如何打包和复用已有构建。
+Lite 指南也说明了如何使用 Docker 构建和打包固定版本的运行时；保留上游桌面源码供参考。
 
 ## 社区与支持
 

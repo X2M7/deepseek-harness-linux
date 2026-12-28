@@ -34,7 +34,7 @@ with tempfile.TemporaryDirectory(prefix="dsh-lite-webview-") as home:
     for key in ("DEEPSEEK_API_KEY", "DSH_HOME", "NODE_OPTIONS", "NODE_PATH", "NO_AT_BRIDGE"):
         env.pop(key, None)
     log = tempfile.TemporaryFile(mode="w+t")
-    app = subprocess.Popen(["/usr/bin/deepseek-harness-lite-experiment"], env=env, cwd=home,
+    app = subprocess.Popen(["/usr/bin/deepseek-harness-lite"], env=env, cwd=home,
                            stdout=log, stderr=log)
     try:
         deadline = time.monotonic() + 120
@@ -86,7 +86,7 @@ with tempfile.TemporaryDirectory(prefix="dsh-lite-webview-") as home:
         nodes = [pid for pid, _ in children if node_process(pid)]
         assert len(nodes) == 1, "expected one owned Node process"
         print(f"PASS: packaged private WebKitGTK view mounted ({len(buttons)} accessible buttons, editor).")
-        subprocess.run(["wmctrl", "-c", "DeepSeek Harness Lite (Experiment)"], check=True)
+        subprocess.run(["wmctrl", "-c", "DeepSeek Harness Linux Lite (Preview)"], check=True)
         assert app.wait(timeout=30) == 0
         assert not Path(f"/proc/{nodes[0]}").exists(), "owned Host left running after window close"
         print("PASS: normal window close reaped the owned Node Host.")

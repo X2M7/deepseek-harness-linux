@@ -51,12 +51,14 @@ export PATH="$(dirname "$node"):$PATH"
 exec "$node" "$root/resources/dsh/node_modules/@deepseek-ai/dsh/lib/bin.js" "$@"
 CLI
 chmod 0755 "$root/usr/bin/dsh-lite-experiment"
+ln -s deepseek-harness-lite-experiment "$root/usr/bin/deepseek-harness-lite"
+ln -s dsh-lite-experiment "$root/usr/bin/dsh-lite"
 cp "$(dirname "$0")/../icons/icon.png" "$root/usr/share/pixmaps/deepseek-harness-lite-experiment.png"
 cat > "$root/usr/share/applications/deepseek-harness-lite-experiment.desktop" <<'DESKTOP'
 [Desktop Entry]
-Name=DeepSeek Harness Lite (Experiment)
-Comment=Experimental WebKitGTK carrier for DeepSeek Harness
-Exec=/usr/bin/deepseek-harness-lite-experiment
+Name=DeepSeek Harness Linux Lite (Preview)
+Comment=DeepSeek Harness Linux WebKitGTK carrier (developer preview)
+Exec=/usr/bin/deepseek-harness-lite
 Icon=deepseek-harness-lite-experiment
 Type=Application
 Terminal=false
@@ -67,17 +69,17 @@ cp "$(dirname "$0")/../../../THIRD_PARTY_NOTICES.md" "$root/usr/share/doc/deepse
 size=$(du -sk "$root" | cut -f1)
 cat > "$root/DEBIAN/control" <<CONTROL
 Package: deepseek-harness-lite-experiment
-Version: 0.3.0~rc.4-1+lite.exp2
+Version: 0.3.0~rc.4-2+lite
 Architecture: $arch
 Maintainer: Xumin Liang
 Installed-Size: $size
 Depends: libwebkit2gtk-4.1-0, libgtk-3-0, libnotify4, libnss3, libxss1, libxtst6, xdg-utils, libatspi2.0-0, libuuid1, libsecret-1-0
 Section: devel
 Priority: optional
-Description: Experimental DeepSeek Harness carrier using system WebKitGTK
- Retains the pinned 0.3.0-rc.4 standalone Node and plugin payload.
- Separate application identity and experimental Harness home.
- Not a production replacement for the Electron desktop application.
+Description: DeepSeek Harness Linux Lite community developer preview
+ Uses system WebKitGTK and the pinned 0.3.0-rc.4 standalone Node/plugin payload.
+ Separate package identity and data directory; does not import Electron profiles.
+ Uses the Web profile; native Electron feature parity is not claimed.
 CONTROL
 mkdir -p "$(dirname "$output")"
 dpkg-deb --root-owner-group --threads-max=2 -Zxz -z6 --build "$root" "$output"

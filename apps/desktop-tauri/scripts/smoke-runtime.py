@@ -10,7 +10,7 @@ import threading
 import time
 from urllib.parse import urlparse
 
-CLI = "/usr/bin/dsh-lite-experiment"
+CLI = "/usr/bin/dsh-lite"
 
 
 def probe(env, previous_cookie=None):

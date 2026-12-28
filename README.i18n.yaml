@@ -3,8 +3,8 @@
 # After editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write README.md
 /deepseek-harness-for-linux:
-  en: 07c29279d72d8ff3
-  zh: 8451f0150a6bb757
+  en: cf6ea909bf6f7d4d
+  zh: 95e23f043db6351f
 /deepseek-harness-for-linux/developer-preview:
   en: 4ef4d8a71ac143f0
   zh: 1bfc3149ba8e5543
@@ -15,8 +15,8 @@
   en: 4c886f4dcaaf29fe
   zh: bae390cfea3429b1
 /deepseek-harness-for-linux/run/run-from-source:
-  en: bc538977de219442
-  zh: 1bd7fe2413031b12
+  en: 23a2e66818f4a07a
+  zh: d2a458c66c8b68c8
 /deepseek-harness-for-linux/community-and-support:
   en: 4131025582228987
   zh: cb0f9541c22e510d

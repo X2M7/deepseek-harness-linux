@@ -46,7 +46,7 @@ def frame_names(node, depth=0):
 
 for name, command in (
     ("Electron", "/usr/bin/deepseek-harness-linux"),
-    ("Lite", "/usr/bin/deepseek-harness-lite-experiment"),
+    ("Lite", "/usr/bin/deepseek-harness-lite"),
 ):
     with tempfile.TemporaryDirectory(prefix=f"dsh-benchmark-{name}-") as home:
         runtime=Path(home)/"run"

@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "DeepSeek Harness Lite (Experiment)",
+  "productName": "DeepSeek Harness Linux Lite (Preview)",
   "version": "0.3.0-rc.4",
   "identifier": "net.xumin.deepseek-harness-lite-experiment",
   "build": {

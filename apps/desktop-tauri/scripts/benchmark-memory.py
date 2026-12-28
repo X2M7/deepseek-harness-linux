@@ -10,7 +10,7 @@ import tempfile
 import time
 import pyatspi
 
-COMMAND = "/usr/bin/deepseek-harness-lite-experiment"
+COMMAND = "/usr/bin/deepseek-harness-lite"
 
 
 def descendants(root):
@@ -114,7 +114,7 @@ def run(profile):
             }
             assert not (Path(home) / ".dsh").exists()
             owned = descendants(app.pid) - {app.pid}
-            subprocess.run(["wmctrl", "-c", "DeepSeek Harness Lite (Experiment)"], check=True)
+            subprocess.run(["wmctrl", "-c", "DeepSeek Harness Linux Lite (Preview)"], check=True)
             assert app.wait(timeout=30) == 0
             deadline = time.monotonic() + 5
             while time.monotonic() < deadline and any(Path(f"/proc/{pid}").exists() for pid in owned):

@@ -16,7 +16,8 @@ def files(path):
 baseline, lite = map(files, sys.argv[1:])
 overlap = baseline & lite
 assert not overlap, f"conflicting paths: {sorted(overlap)[:10]}"
-assert "usr/bin/deepseek-harness-lite-experiment" in lite
+assert {"usr/bin/deepseek-harness-lite-experiment", "usr/bin/dsh-lite-experiment",
+        "usr/bin/deepseek-harness-lite", "usr/bin/dsh-lite"} <= lite
 assert "usr/bin/deepseek-harness-linux" not in lite
 assert not any(name.endswith(("/chrome-sandbox", "/app.asar", "/chrome_crashpad_handler")) for name in lite)
 print(f"PASS: {len(lite)} experimental files, no conflicting paths or bundled Electron shell")
