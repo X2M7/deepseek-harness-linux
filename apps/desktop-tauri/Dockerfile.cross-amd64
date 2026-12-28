@@ -1,0 +1,38 @@
+# Extract the x86_64 development libraries using the amd64 package stage;
+# compile with a native aarch64 Rust compiler, never x86 rustc under QEMU.
+FROM --platform=linux/amd64 rust:bookworm@sha256:ee8a3230f0354f37138a93947f3e75893448215e160623e125340aa2da114b1d AS sysroot
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev \
+    librsvg2-dev pkg-config build-essential && rm -rf /var/lib/apt/lists/*
+FROM rust:bookworm@sha256:ee8a3230f0354f37138a93947f3e75893448215e160623e125340aa2da114b1d AS build
+RUN apt-get update && apt-get install -y --no-install-recommends gcc-x86-64-linux-gnu libc6-dev-amd64-cross pkg-config && rm -rf /var/lib/apt/lists/*
+RUN rustup target add x86_64-unknown-linux-gnu
+COPY --from=sysroot /lib/x86_64-linux-gnu/ /amd64/usr/lib/x86_64-linux-gnu/
+COPY --from=sysroot /usr/lib/x86_64-linux-gnu/ /amd64/usr/lib/x86_64-linux-gnu/
+COPY --from=sysroot /usr/share/pkgconfig/ /amd64/usr/share/pkgconfig/
+COPY --from=sysroot /usr/include/ /amd64/usr/include/
+# Debian glibc linker scripts use the absolute multiarch directory.
+RUN set -e; cd /amd64/usr/lib/x86_64-linux-gnu; \
+    for link in *; do \
+      if [ -L "$link" ]; then \
+        target=$(readlink "$link"); \
+        case "$target" in */x86_64-linux-gnu/*) test ! -e "${target##*/}" || ln -snf "${target##*/}" "$link";; esac; \
+      fi; \
+    done; \
+    ln -snf libdbus-1.so.3 libdbus-1.so; test -e libdbus-1.so; \
+    cp /usr/x86_64-linux-gnu/lib/libm.so /usr/x86_64-linux-gnu/lib/libc.so .
+WORKDIR /src
+COPY Cargo.toml Cargo.lock build.rs tauri.conf.json ./
+COPY src src
+COPY icons icons
+COPY ui ui
+ENV CARGO_BUILD_JOBS=2 \
+    CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_LINKER=x86_64-linux-gnu-gcc \
+    CC_x86_64_unknown_linux_gnu=x86_64-linux-gnu-gcc \
+    PKG_CONFIG_ALLOW_CROSS=1 \
+    PKG_CONFIG_SYSROOT_DIR=/amd64 \
+    PKG_CONFIG_LIBDIR=/amd64/usr/lib/x86_64-linux-gnu/pkgconfig:/amd64/usr/share/pkgconfig \
+    CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUSTFLAGS="-C link-arg=-Wl,-rpath-link,/amd64/usr/lib/x86_64-linux-gnu"
+RUN pkg-config --modversion webkit2gtk-4.1 && cargo build --target x86_64-unknown-linux-gnu --locked --release && mkdir /out && cp target/x86_64-unknown-linux-gnu/release/dsh-desktop-tauri /out/
+FROM scratch AS artifact
+COPY --from=build /out/ /

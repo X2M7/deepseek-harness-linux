@@ -4,7 +4,7 @@ English | [中文](README.zh.md)
 
 DeepSeek Harness for Linux is an independently maintained community edition of [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness), the open-source agent harness (`dsh`) developed by [DeepSeek AI](https://deepseek.com).
 
-Download the Debian package for `amd64` or `arm64` and `SHA256SUMS` from [GitHub Releases](https://github.com/X2M7/deepseek-harness-linux/releases). The [Linux desktop guide](apps/desktop/README.md#linux-desktop) covers verification, installation, manual updates and local builds. Report Linux issues in [this repository](https://github.com/X2M7/deepseek-harness-linux/issues).
+The Linux distribution is now **DeepSeek Harness Linux Lite**, using Tauri and system WebKitGTK rather than Electron. Download the matching `amd64` or `arm64` Debian package and `SHA256SUMS` from [GitHub Releases](https://github.com/X2M7/deepseek-harness-linux/releases). The [Lite guide](apps/desktop-tauri/README.md) covers verification, installation, manual updates, and remaining developer-preview limitations. Electron releases remain historical rollback options; new Linux releases use Lite. Report Linux issues in [this repository](https://github.com/X2M7/deepseek-harness-linux/issues).
 
 It is built on an **everything-is-a-plugin** architecture and powered by [Cordis](https://github.com/cordiverse/cordis), whose design is described in [_A Programming Paradigm for Spatiotemporal Composability_](https://arxiv.org/abs/2608.25512).
 
@@ -30,17 +30,16 @@ The command starts the Web UI at `http://127.0.0.1:3080` by default and opens it
 
 ### Run from source
 
-To launch the Linux desktop application from this repository, first complete the prerequisites in the [Linux desktop guide](apps/desktop/README.md#linux-desktop):
+To launch the Lite desktop from this repository, follow the prerequisites and runtime paths in the [Lite guide](apps/desktop-tauri/README.md):
 
 ```sh
 git clone https://github.com/X2M7/deepseek-harness-linux.git
 cd deepseek-harness-linux
-pnpm install --frozen-lockfile
-pnpm --dir apps/desktop exec install-electron
-pnpm run dev:desktop
+cargo test --manifest-path apps/desktop-tauri/Cargo.toml
+cargo run --release --manifest-path apps/desktop-tauri/Cargo.toml
 ```
 
-`pnpm run dev:desktop` builds the application before launching it. The desktop guide also covers packaging and reusing an existing build.
+The Lite guide also explains building and packaging the pinned runtime with Docker; the upstream desktop source remains for reference.
 
 ## Community and support
 

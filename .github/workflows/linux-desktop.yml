@@ -1,344 +1,106 @@
-name: Linux desktop
+name: Linux Lite
 
 on:
   push:
-    branches: [main]
-    tags: ['linux-v*']
+    tags: ['linux-lite-v*']
   pull_request:
     branches: [main]
+    paths:
+      - 'apps/desktop-tauri/**'
+      - '.github/workflows/linux-desktop.yml'
+      - 'README.md'
+      - 'README.zh.md'
+      - 'README.i18n.yaml'
   workflow_dispatch:
-    inputs:
-      package:
-        description: Build AppImage, Debian, and RPM artifacts after validation
-        type: boolean
-        default: false
-      architecture:
-        description: Native Linux architecture to package
-        type: choice
-        options: [x64, arm64]
-        default: x64
 
 permissions:
   contents: read
 
 concurrency:
-  group: linux-desktop-${{ github.ref }}-${{ github.event_name }}${{ github.event_name == 'workflow_dispatch' && format('-{0}', inputs.architecture) || '' }}
-  cancel-in-progress: ${{ !(github.event_name == 'push' && startsWith(github.ref, 'refs/tags/linux-v')) }}
-
-env:
-  DSH_TELEMETRY_DISABLED: '1'
-  DSH_EXPERIMENTAL_TYPESCRIPT_COMPILER: ${{ vars.DSH_EXPERIMENTAL_TYPESCRIPT_COMPILER }}
+  group: linux-lite-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: ${{ github.event_name != 'push' }}
 
 jobs:
-  check:
-    name: Validate Linux desktop
-    runs-on: ubuntu-24.04
-    timeout-minutes: 60
-    outputs:
-      desktop_version: ${{ steps.version.outputs.desktop_version }}
-      deb_revision: ${{ steps.version.outputs.deb_revision }}
-      deb_version: ${{ steps.version.outputs.deb_version }}
-    steps:
-      - name: Use runner-owned temporary directories
-        run: printf 'TMPDIR=%s\nNODE_COMPILE_CACHE=%s/node-compile-cache\n' "$RUNNER_TEMP" "$RUNNER_TEMP" >> "$GITHUB_ENV"
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: pnpm/action-setup@b307475762933b98ed359c036b0e51f26b63b74b # v5.0.0
-      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
-        with:
-          node-version: '^24.22.3'
-          cache: pnpm
-      - name: Resolve the desktop version and optional Debian revision
-        id: version
-        shell: bash
-        run: |
-          set -euo pipefail
-          version=$(node -p "require('./apps/desktop/package.json').version")
-          cli_version=$(node -p "require('./apps/cli/package.json').version")
-          if [[ "$version" != "$cli_version" ]]; then
-            echo "Desktop $version and dsh $cli_version must have the same version" >&2
-            exit 1
-          fi
-          tag="linux-v$version"
-          revision=
-          if [[ "$GITHUB_EVENT_NAME" == push && "$GITHUB_REF" == refs/tags/linux-v* && "$GITHUB_REF_NAME" != "$tag" ]]; then
-            if [[ "$GITHUB_REF_NAME" =~ ^"$tag"-([1-9][0-9]*)$ ]]; then
-              revision=${BASH_REMATCH[1]}
-            else
-              echo "Expected $tag with an optional positive Debian revision, got $GITHUB_REF_NAME" >&2
-              exit 1
-            fi
-          fi
-          # electron-builder orders prereleases with a tilde. Only the Debian version carries the revision.
-          echo "desktop_version=$version" >> "$GITHUB_OUTPUT"
-          echo "deb_revision=$revision" >> "$GITHUB_OUTPUT"
-          echo "deb_version=${version//-/\~}${revision:+-$revision}" >> "$GITHUB_OUTPUT"
-      - name: Install native build and Electron dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install --no-install-recommends -y build-essential python3 musl-tools pkg-config libgtk-3-0t64 libnss3 libasound2t64 libxss1 libgbm1 libfuse2t64
-      - name: Install locked workspace dependencies
-        run: pnpm install --frozen-lockfile
-      - name: Check Linux desktop behavior
-        run: >-
-          pnpm run test
-          apps/desktop/tests/desktop-build-paths.spec.ts
-          apps/desktop/tests/package-target.spec.ts
-          apps/desktop/tests/desktop-package-environment.spec.ts
-          apps/desktop/tests/linux-packaging.spec.ts
-          apps/desktop/tests/linux-appimage.spec.ts
-          apps/desktop/tests/cli-launcher.spec.ts
-          apps/desktop/tests/prepare-runtime-patches.spec.ts
-          apps/desktop/tests/runtime-preparation.spec.ts
-          apps/desktop/tests/smoke-packaged-runtime.spec.ts
-          scripts/primary-runtime/prepare.spec.ts
-          apps/desktop/tests/prepared-runtime-smoke.spec.ts
-          apps/desktop/tests/smoke-runtime.spec.ts
-          apps/desktop/tests/runtime-file-policy.spec.ts
-          apps/desktop/tests/development-project.spec.ts
-          apps/desktop/tests/development-launcher.spec.ts
-          apps/desktop/tests/main-startup.spec.ts
-          apps/desktop/tests/welcome-window.spec.ts
-          apps/desktop/tests/linux-tray-host.spec.ts
-          apps/desktop/tests/preload-app.spec.ts
-          apps/desktop/tests/preload-windows.client.spec.ts
-          apps/desktop/tests/keyboard.spec.ts
-          apps/desktop/tests/platform-view.spec.ts
-          apps/desktop/tests/update-coordinator.spec.ts
-          apps/desktop/tests/desktop-edgeone.spec.ts
-          apps/desktop/tests/retain-desktop-ci.spec.ts
-          apps/desktop-host/tests/file-drag.spec.ts
-          packages/client/ui-layout/tests/app-frame.client.spec.tsx
-          packages/client/ui-sidebar/tests/sidebar-root.client.spec.tsx
-          packages/client/shortcuts/tests/native.client.spec.ts
-          packages/client/ui-shortcuts/tests/editor.client.spec.tsx
-          --maxWorkers=2 --testTimeout=30000
-      - name: Verify Linux guide translations
-        run: pnpm run verify-translation-pairing README.md apps/desktop/README.md apps/desktop/packaging/README.md apps/desktop-host/README.md
-      - name: Build the desktop and shared runtime
-        run: pnpm run build
-
-  package:
-    name: Package Linux ${{ matrix.architecture }}
-    if: (github.event_name == 'workflow_dispatch' && inputs.package) || (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/linux-v'))
-    needs: check
+  native-test:
     strategy:
       fail-fast: false
       matrix:
-        architecture: ${{ fromJSON(github.event_name == 'workflow_dispatch' && format('["{0}"]', inputs.architecture) || '["x64","arm64"]') }}
+        architecture: [amd64, arm64]
     runs-on: ${{ matrix.architecture == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
-    timeout-minutes: 120
+    timeout-minutes: 40
+    env:
+      ARCH: ${{ matrix.architecture }}
+      DSH_TELEMETRY_DISABLED: '1'
     steps:
-      - name: Use runner-owned temporary directories
-        run: printf 'TMPDIR=%s\nNODE_COMPILE_CACHE=%s/node-compile-cache\n' "$RUNNER_TEMP" "$RUNNER_TEMP" >> "$GITHUB_ENV"
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - uses: pnpm/action-setup@b307475762933b98ed359c036b0e51f26b63b74b # v5.0.0
-      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
-        with:
-          node-version: '^24.22.3'
-          cache: pnpm
-      - name: Install native packaging and Electron dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install --no-install-recommends -y build-essential python3 musl-tools pkg-config libgtk-3-0t64 libnss3 libasound2t64 libxss1 libgbm1 libfuse2t64
-      - name: Install locked workspace dependencies
-        run: pnpm install --frozen-lockfile
-      - name: Build native Linux artifacts
-        env:
-          DESKTOP_PACKAGE_ARCH: ${{ matrix.architecture }}
-          DEB_REVISION: ${{ needs.check.outputs.deb_revision }}
-        shell: bash
-        run: |
-          if [[ "$GITHUB_EVENT_NAME" == push ]]; then
-            export DSH_DESKTOP_LINUX_FORMAT=deb
-            if [[ -n "$DEB_REVISION" ]]; then
-              export DSH_DESKTOP_DEB_REVISION="$DEB_REVISION"
-            fi
-          fi
-          pnpm run "package:desktop:linux:${DESKTOP_PACKAGE_ARCH}"
-      - name: Install the Debian package and verify the bundled dsh
-        env:
-          DSH_VERSION: ${{ needs.check.outputs.desktop_version }}
-          DEB_VERSION: ${{ needs.check.outputs.deb_version }}
-        working-directory: apps/desktop/.desktop-build/targets/linux-${{ matrix.architecture }}/artifacts
-        shell: bash
+      - name: Check release tag
+        if: github.event_name == 'push'
+        run: test "$GITHUB_REF_NAME" = linux-lite-v0.3.0-rc.4-2
+      - name: Build and test the native carrier
         run: |
           set -euo pipefail
-          arch=$(dpkg --print-architecture)
-          deb="./deepseek-harness-$DSH_VERSION-linux-$arch.deb"
-          dpkg-deb --info "$deb"
-          [[ "$(dpkg-deb --field "$deb" Package)" == deepseek-harness-linux ]]
-          [[ "$(dpkg-deb --field "$deb" Architecture)" == "$arch" ]]
-          [[ "$(dpkg-deb --field "$deb" Version)" == "$DEB_VERSION" ]]
-          sudo apt-get install --no-install-recommends -y "$deb"
-          launcher=$(readlink -e /usr/bin/deepseek-harness-linux)
-          [[ -x "$launcher" && -s /usr/share/applications/deepseek-harness-linux.desktop ]]
-          runtime="$(dirname "$launcher")/resources/runtime"
-          bundled="$runtime/primary-runtime/dependencies/pnpm"
-          # Check the installed copies too. A workspace audit cannot see pnpm's vendored dependencies.
-          for manifest in package.json dist/node_modules/{semver,tar,undici}/package.json; do
-            cmp "$GITHUB_WORKSPACE/node_modules/pnpm/$manifest" "$bundled/$manifest"
-          done
-          cli="$runtime/cli/bin/dsh"
-          cd "$RUNNER_TEMP"
-          actual=$(timeout 60 "$cli" --version)
-          echo "Installed dsh $actual ($arch)"
-          [[ "$actual" == "$DSH_VERSION" ]]
-          timeout 60 "$cli" --help > /dev/null
-      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+          mkdir -p "$RUNNER_TEMP/lite/binary" "$RUNNER_TEMP/lite/baseline" "$RUNNER_TEMP/lite/packages"
+          docker buildx build --platform "linux/$ARCH" --output "type=local,dest=$RUNNER_TEMP/lite/binary" apps/desktop-tauri
+      - name: Obtain the pinned runtime and build the Lite package
+        run: |
+          set -euo pipefail
+          baseline="deepseek-harness-0.3.0-rc.4-1-linux-$ARCH.deb"
+          package="deepseek-harness-linux-lite-0.3.0-rc.4-2-$ARCH.deb"
+          curl --fail --location --retry 2 -o "$RUNNER_TEMP/lite/baseline/$baseline" "https://github.com/X2M7/deepseek-harness-linux/releases/download/linux-v0.3.0-rc.4-1/$baseline"
+          docker run --rm --platform "linux/$ARCH" \
+            -v "$GITHUB_WORKSPACE:/repo:ro" -v "$RUNNER_TEMP/lite:/devwork" \
+            rust:bookworm@sha256:ee8a3230f0354f37138a93947f3e75893448215e160623e125340aa2da114b1d \
+            /repo/apps/desktop-tauri/scripts/pack-lite-deb.sh "/devwork/baseline/$baseline" \
+            /devwork/binary/dsh-desktop-tauri "/devwork/packages/$package"
+          (cd "$RUNNER_TEMP/lite/packages" && sha256sum "$package" > SHA256SUMS && sha256sum -c SHA256SUMS)
+      - name: Validate installation and private WebKitGTK window
+        run: |
+          set -euo pipefail
+          docker buildx build --platform "linux/$ARCH" --load -f apps/desktop-tauri/Dockerfile.smoke -t dsh-tauri-smoke:local apps/desktop-tauri
+          docker run --rm --platform "linux/$ARCH" --network none --shm-size=512m \
+            -e ARCH="$ARCH" -e DSH_TELEMETRY_DISABLED=1 \
+            -v "$GITHUB_WORKSPACE/apps/desktop-tauri/scripts:/tests:ro" \
+            -v "$RUNNER_TEMP/lite:/devwork:ro" dsh-tauri-smoke:local sh -c '
+              set -e
+              baseline="/devwork/baseline/deepseek-harness-0.3.0-rc.4-1-linux-$ARCH.deb"
+              package="/devwork/packages/deepseek-harness-linux-lite-0.3.0-rc.4-2-$ARCH.deb"
+              python3 /tests/verify-coinstall.py "$baseline" "$package"
+              test "$(dpkg-deb -f "$package" Package)" = deepseek-harness-lite-experiment
+              test "$(dpkg-deb -f "$package" Version)" = 0.3.0~rc.4-2+lite
+              test "$(dpkg-deb -f "$package" Architecture)" = "$ARCH"
+              dpkg -i "$package"
+              test -x /usr/bin/deepseek-harness-lite
+              test -x /usr/bin/dsh-lite
+              runuser -u tester -- python3 /tests/smoke-runtime.py
+              runuser -u tester -- xvfb-run -a dbus-run-session -- sh -c "openbox >/dev/null 2>&1 & python3 /tests/smoke-webview.py && python3 /tests/benchmark-memory.py"
+              runuser -u tester -- python3 /tests/benchmark-host-workload.py
+            ' | tee "$RUNNER_TEMP/lite/packages/memory-benchmark-$ARCH.log"
+      - name: Upload the tested package and receipt
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:
-          name: deepseek-harness-linux-${{ matrix.architecture }}-${{ github.sha }}
-          path: |
-            apps/desktop/.desktop-build/targets/linux-${{ matrix.architecture }}/artifacts/*.AppImage
-            apps/desktop/.desktop-build/targets/linux-${{ matrix.architecture }}/artifacts/*.deb
-            apps/desktop/.desktop-build/targets/linux-${{ matrix.architecture }}/artifacts/*.rpm
+          name: linux-lite-${{ matrix.architecture }}-${{ github.sha }}
+          path: ${{ runner.temp }}/lite/packages/
           if-no-files-found: error
-          retention-days: 14
+
 
   release:
-    name: Publish Linux release
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/linux-v')
-    needs: [check, package]
-    env:
-      DSH_VERSION: ${{ needs.check.outputs.desktop_version }}
-      DEB_VERSION: ${{ needs.check.outputs.deb_version }}
+    name: Publish tested Linux Lite packages
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/linux-lite-v') && github.repository == 'X2M7/deepseek-harness-linux'
+    needs: native-test
     runs-on: ubuntu-24.04
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          pattern: deepseek-harness-linux-*-${{ github.sha }}
-          path: release-assets
-          merge-multiple: true
-      - name: Verify and checksum both architectures
-        shell: bash
-        run: |
-          set -euo pipefail
-          cd release-assets
-          shopt -s dotglob nullglob
-          files=(*)
-          if (( ${#files[@]} != 2 )); then
-            echo "Expected exactly two Debian packages, found ${#files[@]} files" >&2
-            exit 1
-          fi
-          for arch in amd64 arm64; do
-            deb="deepseek-harness-$DSH_VERSION-linux-$arch.deb"
-            [[ -f "$deb" && ! -L "$deb" ]]
-            [[ "$(dpkg-deb --field "$deb" Architecture)" == "$arch" ]]
-            [[ "$(dpkg-deb --field "$deb" Version)" == "$DEB_VERSION" ]]
-            # Keep revisions distinct even when users save several releases in one directory.
-            published="deepseek-harness-${GITHUB_REF_NAME#linux-v}-linux-$arch.deb"
-            if [[ "$published" != "$deb" ]]; then
-              mv "$deb" "$published"
-            fi
-          done
-          sha256sum *.deb > SHA256SUMS
-      - name: Publish release assets
+          persist-credentials: false
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c
+        with:
+          pattern: linux-lite-*-${{ github.sha }}
+          path: tested
+      - name: Verify native artifacts and publish once
         env:
           GH_TOKEN: ${{ github.token }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          (cd release-assets && sha256sum --check SHA256SUMS)
-
-          tag_commit=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_REF_NAME" --jq .sha)
-          if [[ "$tag_commit" != "$GITHUB_SHA" ]]; then
-            echo "Release tag $GITHUB_REF_NAME no longer points to build commit $GITHUB_SHA" >&2
-            exit 1
-          fi
-
-          # Only the dsh version determines release status. A Debian revision also uses a hyphen.
-          prerelease=false
-          if [[ "${DSH_VERSION%%+*}" == *-* ]]; then
-            prerelease=true
-          fi
-          revision_note=
-          if [[ "$GITHUB_REF_NAME" == linux-v0.3.0-rc.4-1 ]]; then
-            revision_note="This revision upgrades the bundled pnpm to 11.29.1 to replace outdated copies of semver, tar and undici. Users of the original 0.3.0-rc.4 Debian packages should update. The npm workspace audit and the inspection of dependencies in the unpacked Debian packages are separate checks."
-          fi
-          cat > "$RUNNER_TEMP/release-notes.md" <<NOTES
-          [DeepSeek Harness Linux ${GITHUB_REF_NAME#linux-v}]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/tag/$GITHUB_REF_NAME) bundles [dsh $DSH_VERSION](https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v$DSH_VERSION). The Debian package version is $DEB_VERSION.
-
-          $revision_note
-
-          Linux packages use the bundled Node.js runtime. Updates are manual. This community build includes Pillow 13.0.0. Its optional ImageMath operations have an [open denial-of-service advisory](https://github.com/advisories/GHSA-rr9w-vmjp-9cg9). Avoid processing untrusted images with ImageMath.
-
-          Download the Debian package matching your CPU (amd64 for x86-64, arm64 for AArch64) and SHA256SUMS into the same directory. Run \`sha256sum --check --ignore-missing SHA256SUMS\` there, then install or update with \`sudo apt install ./deepseek-harness-${GITHUB_REF_NAME#linux-v}-linux-\$(dpkg --print-architecture).deb\`. Both packages passed a native installation and CLI smoke test. The arm64 graphical interface has not been interactively tested on an arm64 desktop.
-          NOTES
-
-          owner=${GITHUB_REPOSITORY%%/*}
-          repository=${GITHUB_REPOSITORY#*/}
-          release_metadata() {
-            gh api graphql \
-              -f query='query($owner: String!, $repository: String!, $tag: String!) { repository(owner: $owner, name: $repository) { release(tagName: $tag) { databaseId isDraft } } }' \
-              -f owner="$owner" -f repository="$repository" -f tag="$GITHUB_REF_NAME"
-          }
-
-          metadata=$(release_metadata)
-          release_id=$(jq -r '.data.repository.release.databaseId // empty' <<< "$metadata")
-          if [[ -z "$release_id" ]]; then
-            gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
-              --title "DeepSeek Harness Linux ${GITHUB_REF_NAME#linux-v}" \
-              --notes-file "$RUNNER_TEMP/release-notes.md" --prerelease="$prerelease" --verify-tag --draft
-            for attempt in 1 2 3 4 5; do
-              metadata=$(release_metadata)
-              release_id=$(jq -r '.data.repository.release.databaseId // empty' <<< "$metadata")
-              [[ -n "$release_id" ]] && break
-              sleep 2
-            done
-            [[ -n "$release_id" ]] || { echo "Created draft release is not available" >&2; exit 1; }
-          fi
-
-          is_draft=$(jq -r '.data.repository.release.isDraft' <<< "$metadata")
-          release_endpoint="repos/$GITHUB_REPOSITORY/releases/$release_id"
-          release_json=$(gh api "$release_endpoint")
-          mapfile -t local_names < <(find release-assets -maxdepth 1 -type f -printf '%f\n' | sort)
-          for name in "${local_names[@]}"; do
-            file="release-assets/$name"
-            expected_digest="sha256:$(sha256sum "$file" | cut -d ' ' -f1)"
-            remote_digest=$(jq -r --arg name "$name" '[.assets[] | select(.name == $name) | .digest] | first // empty' <<< "$release_json")
-            if [[ -z "$remote_digest" ]]; then
-              if [[ "$is_draft" != true ]]; then
-                echo "Published release is missing $name; refusing to change it" >&2
-                exit 1
-              fi
-              gh release upload "$GITHUB_REF_NAME" "$file" --repo "$GITHUB_REPOSITORY"
-            elif [[ "$remote_digest" != "$expected_digest" ]]; then
-              echo "Release asset $name differs from this build; refusing to replace it" >&2
-              exit 1
-            fi
-          done
-
-          release_json=$(gh api "$release_endpoint")
-          mapfile -t remote_names < <(jq -r '.assets[].name' <<< "$release_json" | sort)
-          if [[ "${local_names[*]}" != "${remote_names[*]}" ]]; then
-            echo "Release asset names differ from this build" >&2
-            exit 1
-          fi
-          for name in "${local_names[@]}"; do
-            expected_digest="sha256:$(sha256sum "release-assets/$name" | cut -d ' ' -f1)"
-            remote_digest=$(jq -r --arg name "$name" '[.assets[] | select(.name == $name) | .digest] | first // empty' <<< "$release_json")
-            if [[ "$remote_digest" != "$expected_digest" ]]; then
-              echo "Release asset $name failed SHA-256 verification" >&2
-              exit 1
-            fi
-          done
-
-          if [[ "$is_draft" == true ]]; then
-            tag_commit=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_REF_NAME" --jq .sha)
-            if [[ "$tag_commit" != "$GITHUB_SHA" ]]; then
-              echo "Release tag $GITHUB_REF_NAME moved during asset upload" >&2
-              exit 1
-            fi
-            # A retry may reuse a draft created with a different release status.
-            gh release edit "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --draft=false --prerelease="$prerelease"
-          fi
-          gh api "$release_endpoint" | jq -e --arg tag "$GITHUB_REF_NAME" --argjson pre "$prerelease" \
-            '.tag_name == $tag and .draft == false and .prerelease == $pre' > /dev/null || {
-              echo "Could not verify the published release status for $GITHUB_REF_NAME (prerelease=$prerelease)" >&2
-              exit 1
-            }
+        run: bash apps/desktop-tauri/scripts/publish-lite-release.sh tested
