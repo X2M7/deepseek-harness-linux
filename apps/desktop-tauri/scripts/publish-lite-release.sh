@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Publish only the exact packages that passed the two native jobs.
 set -euo pipefail
-[[ "${GITHUB_REPOSITORY:?}" == X2M7/deepseek-harness-linux ]]
+[[ "${GITHUB_REPOSITORY:?}" == X2M7/deepseek-harness-linux ]] || { echo "Refusing publication outside the Linux community repository" >&2; exit 2; }
 tag=${GITHUB_REF_NAME:?}
-[[ "$tag" == linux-lite-v0.3.0-rc.4-2 ]]
+[[ "$tag" == linux-lite-v0.3.0-rc.4-2 ]] || { echo "Unexpected Linux Lite release tag" >&2; exit 2; }
 commit=${GITHUB_SHA:?}
 artifacts=$(realpath "${1:?tested artifact directory required}")
 here=$(cd "$(dirname "$0")" && pwd)
