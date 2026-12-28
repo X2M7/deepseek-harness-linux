@@ -27,7 +27,7 @@ jobs:
       matrix:
         architecture: [amd64, arm64]
     runs-on: ${{ matrix.architecture == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
-    timeout-minutes: 40
+    timeout-minutes: 60
     env:
       ARCH: ${{ matrix.architecture }}
       DSH_TELEMETRY_DISABLED: '1'
@@ -37,22 +37,34 @@ jobs:
           persist-credentials: false
       - name: Check release tag
         if: github.event_name == 'push'
-        run: test "$GITHUB_REF_NAME" = linux-lite-v0.3.0-rc.4-2
+        run: test "$GITHUB_REF_NAME" = linux-lite-v0.4.0-rc.1-1
       - name: Build and test the native carrier
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/lite/binary" "$RUNNER_TEMP/lite/baseline" "$RUNNER_TEMP/lite/packages"
           docker buildx build --platform "linux/$ARCH" --output "type=local,dest=$RUNNER_TEMP/lite/binary" apps/desktop-tauri
-      - name: Obtain the pinned runtime and build the Lite package
+      - name: Assemble the pinned native upstream runtime
+        run: |
+          set -euo pipefail
+          docker buildx build --platform "linux/$ARCH" --output "type=local,dest=$RUNNER_TEMP/lite/runtime" -f apps/desktop-tauri/Dockerfile.runtime apps/desktop-tauri
+      - name: Build the Lite package and obtain the historical co-install fixture
         run: |
           set -euo pipefail
           baseline="deepseek-harness-0.3.0-rc.4-1-linux-$ARCH.deb"
-          package="deepseek-harness-linux-lite-0.3.0-rc.4-2-$ARCH.deb"
+          package="deepseek-harness-linux-lite-0.4.0-rc.1-1-$ARCH.deb"
           curl --fail --location --retry 2 -o "$RUNNER_TEMP/lite/baseline/$baseline" "https://github.com/X2M7/deepseek-harness-linux/releases/download/linux-v0.3.0-rc.4-1/$baseline"
+          case "$ARCH" in
+            arm64) digest=0bfce23dc3a2411e4c77ce35e5d4bea394125dc0d5ff74350423c26892886df3; old_lite_digest=2d446be1c26c1049d3a9ec6ba2232ad9526ee7909e5f653572fbc7cc2c70b806 ;;
+            amd64) digest=b5cb915cee23c21227747e8b3e8550badfb1969b4734ddd8b351b24bcddd43d9; old_lite_digest=2978a471d6983609789139ee582750b8d87cd1eeee15ae52844e45a5d00bfa90 ;;
+          esac
+          printf '%s  %s\n' "$digest" "$RUNNER_TEMP/lite/baseline/$baseline" | sha256sum -c -
+          old_lite="deepseek-harness-linux-lite-0.3.0-rc.4-2-$ARCH.deb"
+          curl --fail --location --retry 2 -o "$RUNNER_TEMP/lite/baseline/$old_lite" "https://github.com/X2M7/deepseek-harness-linux/releases/download/linux-lite-v0.3.0-rc.4-2/$old_lite"
+          printf '%s  %s\n' "$old_lite_digest" "$RUNNER_TEMP/lite/baseline/$old_lite" | sha256sum -c -
           docker run --rm --platform "linux/$ARCH" \
             -v "$GITHUB_WORKSPACE:/repo:ro" -v "$RUNNER_TEMP/lite:/devwork" \
             rust:bookworm@sha256:ee8a3230f0354f37138a93947f3e75893448215e160623e125340aa2da114b1d \
-            /repo/apps/desktop-tauri/scripts/pack-lite-deb.sh "/devwork/baseline/$baseline" \
+            /repo/apps/desktop-tauri/scripts/pack-lite-deb.sh "/devwork/runtime/resources" \
             /devwork/binary/dsh-desktop-tauri "/devwork/packages/$package"
           (cd "$RUNNER_TEMP/lite/packages" && sha256sum "$package" > SHA256SUMS && sha256sum -c SHA256SUMS)
       - name: Validate installation and private WebKitGTK window
@@ -65,14 +77,24 @@ jobs:
             -v "$RUNNER_TEMP/lite:/devwork:ro" dsh-tauri-smoke:local sh -c '
               set -e
               baseline="/devwork/baseline/deepseek-harness-0.3.0-rc.4-1-linux-$ARCH.deb"
-              package="/devwork/packages/deepseek-harness-linux-lite-0.3.0-rc.4-2-$ARCH.deb"
+              package="/devwork/packages/deepseek-harness-linux-lite-0.4.0-rc.1-1-$ARCH.deb"
               python3 /tests/verify-coinstall.py "$baseline" "$package"
               test "$(dpkg-deb -f "$package" Package)" = deepseek-harness-lite-experiment
-              test "$(dpkg-deb -f "$package" Version)" = 0.3.0~rc.4-2+lite
+              test "$(dpkg-deb -f "$package" Version)" = 0.4.0~rc.1-1+lite
               test "$(dpkg-deb -f "$package" Architecture)" = "$ARCH"
+              old_lite="/devwork/baseline/deepseek-harness-linux-lite-0.3.0-rc.4-2-$ARCH.deb"
+              dpkg -i "$old_lite"
+              test "$(runuser -u tester -- dsh-lite --version)" = 0.3.0-rc.4
+              profile=/home/tester/.local/share/net.xumin.deepseek-harness-lite-experiment/harness
+              runuser -u tester -- mkdir -p "$profile"
+              runuser -u tester -- touch "$profile/upgrade-sentinel"
               dpkg -i "$package"
+              test -f "$profile/upgrade-sentinel"
+              test "$(runuser -u tester -- dsh-lite --version)" = 0.4.0-rc.1
+              echo "PASS: previous Lite package upgraded and profile preserved"
               test -x /usr/bin/deepseek-harness-lite
               test -x /usr/bin/dsh-lite
+              runuser -u tester -- /opt/deepseek-harness-lite-experiment/resources/runtime/primary-runtime/dependencies/node/bin/node /tests/smoke-dependencies.mjs /opt/deepseek-harness-lite-experiment/resources/dsh/node_modules/@deepseek-ai/dsh/lib/bin.js
               runuser -u tester -- python3 /tests/smoke-runtime.py
               runuser -u tester -- xvfb-run -a dbus-run-session -- sh -c "openbox >/dev/null 2>&1 & python3 /tests/smoke-webview.py && python3 /tests/benchmark-memory.py"
               runuser -u tester -- python3 /tests/benchmark-host-workload.py

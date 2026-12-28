@@ -3,7 +3,7 @@
 set -euo pipefail
 [[ "${GITHUB_REPOSITORY:?}" == X2M7/deepseek-harness-linux ]] || { echo "Refusing publication outside the Linux community repository" >&2; exit 2; }
 tag=${GITHUB_REF_NAME:?}
-[[ "$tag" == linux-lite-v0.3.0-rc.4-2 ]] || { echo "Unexpected Linux Lite release tag" >&2; exit 2; }
+[[ "$tag" == linux-lite-v0.4.0-rc.1-1 ]] || { echo "Unexpected Linux Lite release tag" >&2; exit 2; }
 commit=${GITHUB_SHA:?}
 artifacts=$(realpath "${1:?tested artifact directory required}")
 here=$(cd "$(dirname "$0")" && pwd)
@@ -11,15 +11,18 @@ here=$(cd "$(dirname "$0")" && pwd)
 stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
 for arch in amd64 arm64; do
-    package="deepseek-harness-linux-lite-0.3.0-rc.4-2-$arch.deb"
+    package="deepseek-harness-linux-lite-0.4.0-rc.1-1-$arch.deb"
     source="$artifacts/linux-lite-$arch-$commit"
     [[ "$(cat "$source/SHA256SUMS" | wc -l)" == 1 ]]
     (cd "$source"; sha256sum -c SHA256SUMS; sha256sum "$package" | cmp - SHA256SUMS)
     [[ "$(dpkg-deb -f "$source/$package" Package)" == deepseek-harness-lite-experiment ]]
-    [[ "$(dpkg-deb -f "$source/$package" Version)" == 0.3.0~rc.4-2+lite ]]
+    [[ "$(dpkg-deb -f "$source/$package" Version)" == 0.4.0~rc.1-1+lite ]]
     [[ "$(dpkg-deb -f "$source/$package" Architecture)" == "$arch" ]]
     log="memory-benchmark-$arch.log"
-    grep -F 'PASS: pinned CLI' "$source/$log"
+    grep -F 'PASS: previous Lite package upgraded and profile preserved' "$source/$log"
+    grep -F 'PASS: patched MCP stdio handshake and tool call; DSH imports; tar and ZIP round trips' "$source/$log"
+    grep -F 'PASS: installed native PTY and koffi' "$source/$log"
+    grep -F 'PASS: pinned CLI 0.4.0-rc.1' "$source/$log"
     grep -F 'PASS: packaged private WebKitGTK view mounted' "$source/$log"
     grep -F 'PASS: normal window close reaped the owned Node Host' "$source/$log"
     cp "$source/$package" "$source/$log" "$stage/"
@@ -36,7 +39,7 @@ release_id=$(jq -r '.data.repository.release.databaseId // empty' <<<"$metadata"
 if [[ -z "$release_id" ]]; then
     gh release create "$tag" --repo "$GITHUB_REPOSITORY" \
       --verify-tag --draft --prerelease --latest=false \
-      --title "DeepSeek Harness Linux Lite 0.3.0-rc.4-2 (Developer Preview)" \
+      --title "DeepSeek Harness Linux Lite 0.4.0-rc.1-1 (Developer Preview)" \
       --notes-file "$here/../RELEASE-NOTES.md"
     for attempt in 1 2 3 4 5; do
         metadata=$(release_lookup)

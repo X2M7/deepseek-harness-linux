@@ -1,31 +1,39 @@
 #!/bin/sh
-# Build a reversible, co-installable experiment using the verified released runtime payload.
+# Build a co-installable package using the newly prepared standalone runtime.
 set -eu
 if [ "$#" -ne 3 ]; then
-    echo "Usage: pack-lite-deb.sh VERIFIED_BASELINE.deb TAURI_BINARY OUTPUT.deb" >&2
+    echo "Usage: pack-lite-deb.sh PREPARED_RESOURCES_DIR TAURI_BINARY OUTPUT.deb" >&2
     exit 2
 fi
-baseline=$(realpath "$1")
+resources=$(realpath "$1")
 shell=$(realpath "$2")
 output=$(realpath -m "$3")
-case "$(dpkg-deb -f "$baseline" Package)" in deepseek-harness-linux) ;; *) exit 2 ;; esac
-[ "$(dpkg-deb -f "$baseline" Version)" = 0.3.0~rc.4-1 ]
-arch=$(dpkg-deb -f "$baseline" Architecture)
+arch=$(dpkg --print-architecture)
 case "$arch" in
-    arm64) expected='AArch64'; digest=0bfce23dc3a2411e4c77ce35e5d4bea394125dc0d5ff74350423c26892886df3 ;;
-    amd64) expected='Advanced Micro Devices X86-64'; digest=b5cb915cee23c21227747e8b3e8550badfb1969b4734ddd8b351b24bcddd43d9 ;;
+    arm64) expected='AArch64' ;;
+    amd64) expected='Advanced Micro Devices X86-64' ;;
     *) exit 2 ;;
 esac
-printf '%s  %s\n' "$digest" "$baseline" | sha256sum -c -
 readelf -h "$shell" | tr -s ' ' | grep -F "Machine: $expected" >/dev/null
+node="$resources/runtime/primary-runtime/dependencies/node/bin/node"
+cli="$resources/dsh/node_modules/@deepseek-ai/dsh/lib/bin.js"
+readelf -h "$node" | tr -s ' ' | grep -F "Machine: $expected" >/dev/null
+[ "$("$node" "$cli" --version)" = 0.4.0-rc.1 ]
+"$node" -e 'const x=require(process.argv[1]);if(x.desktopVersion!=="0.4.0-rc.1"||x.platform!=="linux"||x.arch!==process.arch||x.node!==process.versions.node)process.exit(1)' "$resources/runtime/primary-runtime/runtime.json"
 stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT HUP INT TERM
-dpkg-deb -x "$baseline" "$stage/original"
-original="$stage/original/opt/DeepSeek Harness Linux/resources"
 root="$stage/lite"
 prefix="$root/opt/deepseek-harness-lite-experiment"
 mkdir -p "$root/DEBIAN" "$prefix/resources" "$root/usr/bin" "$root/usr/share/applications" "$root/usr/share/pixmaps" "$root/usr/share/doc/deepseek-harness-lite-experiment"
-cp -a "$original/dsh" "$original/runtime" "$prefix/resources/"
+cp -a "$resources/dsh" "$resources/runtime" "$prefix/resources/"
+# node-pty ships prebuilt binaries for every OS. Retain only this native target.
+case "$arch" in amd64) node_arch=x64 ;; arm64) node_arch=arm64 ;; esac
+pty="$prefix/resources/dsh/node_modules/node-pty/prebuilds"
+test -f "$pty/linux-$node_arch/pty.node"
+for foreign in "$pty"/*; do
+    [ "$(basename "$foreign")" = "linux-$node_arch" ] || rm -rf "$foreign"
+done
+readelf -h "$pty/linux-$node_arch/pty.node" | tr -s ' ' | grep -F "Machine: $expected" >/dev/null
 install -m 0755 "$shell" "$prefix/dsh-desktop-tauri"
 cat > "$root/usr/bin/deepseek-harness-lite-experiment" <<'LAUNCHER'
 #!/bin/sh
@@ -64,12 +72,12 @@ Type=Application
 Terminal=false
 Categories=Development;Utility;
 DESKTOP
-cp "$(dirname "$0")/../../../LICENSE" "$root/usr/share/doc/deepseek-harness-lite-experiment/copyright"
-cp "$(dirname "$0")/../../../THIRD_PARTY_NOTICES.md" "$root/usr/share/doc/deepseek-harness-lite-experiment/"
+cp "$(dirname "$0")/../upstream-runtime/LICENSE" "$root/usr/share/doc/deepseek-harness-lite-experiment/copyright"
+cp "$(dirname "$0")/../upstream-runtime/THIRD_PARTY_NOTICES.md" "$root/usr/share/doc/deepseek-harness-lite-experiment/"
 size=$(du -sk "$root" | cut -f1)
 cat > "$root/DEBIAN/control" <<CONTROL
 Package: deepseek-harness-lite-experiment
-Version: 0.3.0~rc.4-2+lite
+Version: 0.4.0~rc.1-1+lite
 Architecture: $arch
 Maintainer: Xumin Liang
 Installed-Size: $size
@@ -77,7 +85,7 @@ Depends: libwebkit2gtk-4.1-0, libgtk-3-0, libnotify4, libnss3, libxss1, libxtst6
 Section: devel
 Priority: optional
 Description: DeepSeek Harness Linux Lite community developer preview
- Uses system WebKitGTK and the pinned 0.3.0-rc.4 standalone Node/plugin payload.
+ Uses system WebKitGTK and the pinned 0.4.0-rc.1 standalone Node/plugin payload.
  Separate package identity and data directory; does not import Electron profiles.
  Uses the Web profile; native Electron feature parity is not claimed.
 CONTROL

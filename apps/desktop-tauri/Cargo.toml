@@ -1,6 +1,6 @@
 [package]
 name = "dsh-desktop-tauri"
-version = "0.3.0-rc.4"
+version = "0.4.0-rc.1"
 edition = "2021"
 publish = false
 license = "MIT"
